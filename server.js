@@ -274,6 +274,13 @@ app.post("/api/telegram/webhook", async (req, res) => {
   res.sendStatus(200);
   const message = req.body && (req.body.message || req.body.edited_message);
   if (!message || !message.chat) return;
+const NOTIFY_CHAT_ID = String(
+  process.env.TELEGRAM_CHAT_ID ||
+  process.env.CHAT_ID ||
+  process.env.ADMIN_CHAT_ID ||
+  ""
+).trim();
+
 
   const chatId = message.chat.id;
   const incoming = String(message.text || "").trim();
@@ -515,7 +522,33 @@ app.post("/api/rides", async (req, res) => {
 
     const ride = await createRide({ fullName, phone, pickup, dropoff, vehicleType });
     res.status(201).json({ ok: true, message: "የጉዞ ጥያቄ ተመዝግቧል", ride });
-  } catch (err) {
+  } catch (err) {const ride = await createRide({
+  fullName,
+  phone,
+  pickup,
+  dropoff,
+  vehicleType,
+});
+
+if (NOTIFY_CHAT_ID) {
+  const alertText =
+    `🚖 አዲስ የጉዞ ጥያቄ (ጉዞ ፕላስ)\n` +
+    `• መለያ: ${ride.id || ride._id || "-"}\n` +
+    `• ስም: ${ride.fullName}\n` +
+    `• ስልክ: ${ride.phone}\n` +
+    `• ተሽከርካሪ: ${ride.vehicleType}\n` +
+    `• መነሻ: ${ride.pickup}\n` +
+    `• መድረሻ: ${ride.dropoff}`;
+
+  await sendTelegramMessage(NOTIFY_CHAT_ID, alertText);
+}
+
+res.status(201).json({
+  ok: true,
+  message: "የጉዞ ጥያቄ ተመዝግቧል",
+  ride,
+});
+
     res.status(500).json({ ok: false, message: "የጉዞ ጥያቄ መመዝገብ አልተቻለም" });
   }
 });
@@ -607,8 +640,9 @@ app.get("/manifest.json", (req, res) => {
     display: "standalone",
     orientation: "portrait",
     lang: "am",
-    background_color: "#f7f5fc",
-    theme_color: "#7bed85",
+    background_color: "#FFFFFF",
+theme_color: "#1B5E20",
+
     icons: [
       {
         src: "/icon-192.png",
