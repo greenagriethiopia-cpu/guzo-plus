@@ -1,6 +1,7 @@
 const express = require("express");
 const path = require("path");
 const fs = require("fs");
+const { MongoClient } = require("mongodb");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -12,23 +13,27 @@ const TELEGRAM_API = TELEGRAM_BOT_TOKEN
 
 const NOTIFY_CHAT_ID = String(
   process.env.TELEGRAM_CHAT_ID ||
-  process.env.CHAT_ID ||
-  process.env.ADMIN_CHAT_ID ||
-  ""
+    process.env.CHAT_ID ||
+    process.env.ADMIN_CHAT_ID ||
+    ""
 ).trim();
 
+const MONGODB_URI = String(
+  process.env.MONGODB_URI || process.env.MONGO_URL || ""
+).trim();
+const MONGODB_DB_NAME = String(process.env.MONGODB_DB_NAME || "guzo_plus").trim();
+
 const publicDir = path.join(__dirname, "public");
+const dataFilePath = path.join(__dirname, "guzo-data.json");
+
+let mongoClient = null;
+let dbInstance = null;
 let ridesCol = null;
 let driversCol = null;
 const telegramSessions = new Map();
 
 app.use(express.json({ limit: "15mb" }));
 app.use(express.urlencoded({ extended: true, limit: "15mb" }));
-
-if (fs.existsSync(publicDir)) {
-  app.use(express.static(publicDir));
-}
-app.use(express.static(__dirname));
 
 function makeId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -47,12 +52,66 @@ function buildObjectIdFilter(id) {
 }
 
 function readLocalStore() {
-  return { rides: [], drivers: [] };
+  try {
+    if (!fs.existsSync(dataFilePath)) {
+      return { rides: [], drivers: [] };
+    }
+    const raw = fs.readFileSync(dataFilePath, "utf8");
+    const parsed = JSON.parse(raw);
+    return {
+      rides: Array.isArray(parsed.rides) ? parsed.rides : [],
+      drivers: Array.isArray(parsed.drivers) ? parsed.drivers : [],
+    };
+  } catch (err) {
+    console.error("Failed to read local store:", err);
+    return { rides: [], drivers: [] };
+  }
 }
 
-function writeLocalStore() {}
+function writeLocalStore(store) {
+  try {
+    fs.writeFileSync(
+      dataFilePath,
+      JSON.stringify(
+        {
+          rides: Array.isArray(store.rides) ? store.rides : [],
+          drivers: Array.isArray(store.drivers) ? store.drivers : [],
+        },
+        null,
+        2
+      ),
+      "utf8"
+    );
+  } catch (err) {
+    console.error("Failed to write local store:", err);
+  }
+}
 
-async function initDatabase() {}
+async function initDatabase() {
+  if (!MONGODB_URI) {
+    console.warn("MONGODB_URI አልተገኘም፤ የአካባቢ JSON ማከማቻ (local-json) ጥቅም ላይ ይውላል።");
+    return;
+  }
+
+  try {
+    mongoClient = new MongoClient(MONGODB_URI, {
+      serverSelectionTimeoutMS: 10000,
+    });
+    await mongoClient.connect();
+    dbInstance = mongoClient.db(MONGODB_DB_NAME);
+    ridesCol = dbInstance.collection("rides");
+    driversCol = dbInstance.collection("drivers");
+
+    await ridesCol.createIndex({ createdAt: -1 }).catch(() => {});
+    await driversCol.createIndex({ createdAt: -1 }).catch(() => {});
+
+    console.log(`MongoDB ተገናኝቷል (${MONGODB_DB_NAME})`);
+  } catch (err) {
+    console.error("MongoDB ማገናኘት አልተቻለም፤ ወደ local-json ይቀጥላል:", err.message);
+    ridesCol = null;
+    driversCol = null;
+  }
+}
 
 async function getAllRides() {
   if (ridesCol) {
@@ -107,7 +166,7 @@ async function findDriverById(driverId) {
 async function assignDriverToRide(rideId, driverId) {
   const driver = await findDriverById(driverId);
   if (!driver) {
-    return { error: "ሾፌር አልተገኘም", status: 404 };
+    return { error: "አሽከርካሪ አልተገኘም", status: 404 };
   }
 
   const assignedDriverName = driver.fullName || driver.driverName || "";
@@ -184,327 +243,6 @@ async function createDriver(driverInput) {
   return newDriver;
 }
 
-function mainMenuMessage() {
-  return (
-    "እንኳን ወደ ጉዞ ፕላስ (Guzo Plus) በደህና መጡ!\n\n" +
-    "እባክዎ የሚፈልጉትን ቁጥር ይላኩ፦\n" +
-    "1 - ጉዞ መጠየቅ (በቴሌግራም)\n" +
-    "2 - እንደ ሾፌር መመዝገብ (በቴሌግራም)\n" +
-    "3 - የቅርብ ጉዞዎች ሁኔታ ማየት"
-  );
-}
-
-function vehicleChoiceMessage() {
-  return (
-    "የተሽከርካሪ ዓይነት ይምረጡ፦\n" +
-    "1 - ባጃጅ (Bajaj)\n" +
-    "2 - ሴዳን / መኪና (Sedan)\n" +
-    "3 - ሚኒባስ / ቫን (Minibus)"
-  );
-}
-
-function mapVehicleChoice(input) {
-  const clean = String(input || "").trim();
-  if (clean === "1") return "ባጃጅ (Bajaj)";
-  if (clean === "2") return "ሴዳን / መኪና (Sedan)";
-  if (clean === "3") return "ሚኒባስ / ቫን (Minibus)";
-  return clean;
-}
-
-async function sendTelegramMessage(chatId, text) {
-  if (!TELEGRAM_API || !chatId) return;
-  try {
-    await fetch(`${TELEGRAM_API}/sendMessage`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        chat_id: chatId,
-        text,
-      }),
-    });
-  } catch (err) {
-    console.error("Telegram sendMessage failed:", err);
-  }
-}
-
-function extractPhotoPayload(rawPhoto) {
-  if (!rawPhoto) return null;
-  if (Buffer.isBuffer(rawPhoto)) {
-    return { kind: "buffer", buffer: rawPhoto, filename: "photo.jpg" };
-  }
-  const val = String(rawPhoto).trim();
-  if (!val) return null;
-
-  if (/^https?:\/\//i.test(val)) {
-    return { kind: "url", url: val };
-  }
-
-  const dataUrlMatch = val.match(/^data:image\/([a-zA-Z0-9+.-]+);base64,(.+)$/);
-  if (dataUrlMatch) {
-    const ext =
-      dataUrlMatch[1].toLowerCase() === "jpeg"
-        ? "jpg"
-        : dataUrlMatch[1].toLowerCase();
-    return {
-      kind: "buffer",
-      buffer: Buffer.from(dataUrlMatch[2], "base64"),
-      filename: `photo.${ext}`,
-    };
-  }
-
-  const cleanBase64 = val.replace(/^base64,/, "").trim();
-  if (/^[A-Za-z0-9+/=]+$/.test(cleanBase64) && cleanBase64.length > 100) {
-    return {
-      kind: "buffer",
-      buffer: Buffer.from(cleanBase64, "base64"),
-      filename: "photo.jpg",
-    };
-  }
-
-  return null;
-}
-
-async function sendTelegramPhoto(chatId, rawPhoto, caption = "") {
-  if (!TELEGRAM_API || !chatId) return false;
-  const payload = extractPhotoPayload(rawPhoto);
-  if (!payload) return false;
-
-  try {
-    if (payload.kind === "url") {
-      const res = await fetch(`${TELEGRAM_API}/sendPhoto`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          chat_id: chatId,
-          photo: payload.url,
-          caption,
-        }),
-      });
-      const data = await res.json();
-      if (!data.ok) {
-        console.error("Telegram sendPhoto (URL) error:", data);
-        return false;
-      }
-      return true;
-    }
-
-    const formData = new FormData();
-    formData.append("chat_id", String(chatId));
-    if (caption) formData.append("caption", String(caption));
-    const blob = new Blob([payload.buffer], { type: "image/jpeg" });
-    formData.append("photo", blob, payload.filename);
-
-    const res = await fetch(`${TELEGRAM_API}/sendPhoto`, {
-      method: "POST",
-      body: formData,
-    });
-    const data = await res.json();
-    if (!data.ok) {
-      console.error("Telegram sendPhoto (file) error:", data);
-      return false;
-    }
-    return true;
-  } catch (err) {
-    console.error("Telegram sendPhoto failed:", err);
-    return false;
-  }
-}
-
-app.post("/api/telegram/webhook", async (req, res) => {
-  res.sendStatus(200);
-  const message =
-    req.body && (req.body.message || req.body.edited_message);
-  if (!message || !message.chat) return;
-
-  const chatId = message.chat.id;
-  const incoming = String(message.text || "").trim();
-  if (!incoming) return;
-
-  if (incoming === "/start" || incoming.toLowerCase() === "menu") {
-    telegramSessions.delete(chatId);
-    await sendTelegramMessage(chatId, mainMenuMessage());
-    return;
-  }
-
-  const session = telegramSessions.get(chatId);
-
-  if (!session) {
-    if (incoming === "1") {
-      telegramSessions.set(chatId, { flow: "ride", step: "fullName", data: {} });
-      await sendTelegramMessage(chatId, "የጉዞ ጥያቄ ለመመዝገብ እባክዎ ሙሉ ስምዎን ያስገቡ፦");
-      return;
-    }
-
-    if (incoming === "2") {
-      telegramSessions.set(chatId, { flow: "driver", step: "fullName", data: {} });
-      await sendTelegramMessage(chatId, "እንደ ሾፌር ለመመዝገብ እባክዎ ሙሉ ስምዎን ያስገቡ፦");
-      return;
-    }
-
-    if (incoming === "3") {
-      try {
-        const rides = await getAllRides();
-        const recent = rides.slice(0, 5);
-        if (!recent.length) {
-          await sendTelegramMessage(
-            chatId,
-            "በአሁኑ ጊዜ የተመዘገበ የጉዞ ጥያቄ የለም። አዲስ ጉዞ ለመጠየቅ 1 ይላኩ ወይም /start ይበሉ።"
-          );
-          return;
-        }
-        const lines = recent.map(
-          (r, idx) =>
-            `${idx + 1}. ${r.fullName} (${r.phone}) - ${r.status || "pending"}`
-        );
-        await sendTelegramMessage(
-          chatId,
-          `የቅርብ ጉዞዎች፦\n\n${lines.join("\n")}\n\nወደ ዋና ምርጫ ለመመለስ /start ይላኩ።`
-        );
-      } catch (err) {
-        await sendTelegramMessage(
-          chatId,
-          "የጉዞ ዝርዝር ማምጣት አልተቻለም። እባክዎ /start ብለው እንደገና ይሞክሩ።"
-        );
-      }
-      return;
-    }
-
-    await sendTelegramMessage(chatId, mainMenuMessage());
-    return;
-  }
-
-  if (session.flow === "ride") {
-    if (session.step === "fullName") {
-      session.data.fullName = incoming;
-      session.step = "phone";
-      await sendTelegramMessage(chatId, "እባክዎ ስልክ ቁጥርዎን ያስገቡ፦");
-      return;
-    }
-
-    if (session.step === "phone") {
-      session.data.phone = incoming;
-      session.step = "vehicleType";
-      await sendTelegramMessage(chatId, vehicleChoiceMessage());
-      return;
-    }
-
-    if (session.step === "vehicleType") {
-      session.data.vehicleType = mapVehicleChoice(incoming);
-      session.step = "pickup";
-      await sendTelegramMessage(chatId, "የመነሻ ቦታ (Pickup) ያስገቡ፦");
-      return;
-    }
-
-    if (session.step === "pickup") {
-      session.data.pickup = incoming;
-      session.step = "dropoff";
-      await sendTelegramMessage(chatId, "የመድረሻ ቦታ (Dropoff) ያስገቡ፦");
-      return;
-    }
-
-    if (session.step === "dropoff") {
-      session.data.dropoff = incoming;
-      try {
-        const ride = await createRide(session.data);
-        telegramSessions.delete(chatId);
-        await sendTelegramMessage(
-          chatId,
-          `የጉዞ ጥያቄ በስኬት ተመዝግቧል!\n` +
-            `መለያ፦ ${ride.id}\n` +
-            `ስም፦ ${ride.fullName}\n` +
-            `ተሽከርካሪ፦ ${ride.vehicleType}\n` +
-            `መነሻ፦ ${ride.pickup}\n` +
-            `መድረሻ፦ ${ride.dropoff}\n\n` +
-            `አዲስ ለመጀመር /start ይላኩ።`
-        );
-      } catch (err) {
-        telegramSessions.delete(chatId);
-        await sendTelegramMessage(
-          chatId,
-          "የጉዞ ጥያቄ ማስቀመጥ አልተቻለም። እባክዎ /start ብለው እንደገና ይሞክሩ።"
-        );
-      }
-      return;
-    }
-  }
-
-  if (session.flow === "driver") {
-    if (session.step === "fullName") {
-      session.data.fullName = incoming;
-      session.step = "phone";
-      await sendTelegramMessage(chatId, "እባክዎ የሾፌር ስልክ ቁጥር ያስገቡ፦");
-      return;
-    }
-
-    if (session.step === "phone") {
-      session.data.phone = incoming;
-      session.step = "vehicleType";
-      await sendTelegramMessage(chatId, vehicleChoiceMessage());
-      return;
-    }
-
-    if (session.step === "vehicleType") {
-      session.data.vehicleType = mapVehicleChoice(incoming);
-      session.step = "plateNumber";
-      await sendTelegramMessage(chatId, "የታርጋ ቁጥር ያስገቡ፦");
-      return;
-    }
-
-    if (session.step === "plateNumber") {
-      session.data.plateNumber = incoming;
-      session.step = "licenseNumber";
-      await sendTelegramMessage(chatId, "የመንጃ ፈቃድ ቁጥር ያስገቡ፦");
-      return;
-    }
-
-    if (session.step === "licenseNumber") {
-      session.data.licenseNumber = incoming;
-      try {
-        const driver = await createDriver({
-          ...session.data,
-          driverPhoto: "telegram-bot",
-        });
-        telegramSessions.delete(chatId);
-        await sendTelegramMessage(
-          chatId,
-          `የሾፌር ምዝገባ በስኬት ተጠናቋል!\n` +
-            `ስም፦ ${driver.fullName}\n` +
-            `ስልክ፦ ${driver.phone}\n` +
-            `ተሽከርካሪ፦ ${driver.vehicleType}\n` +
-            `ታርጋ፦ ${driver.plateNumber}\n\n` +
-            `አዲስ ለመጀመር /start ይላኩ።`
-        );
-      } catch (err) {
-        telegramSessions.delete(chatId);
-        await sendTelegramMessage(
-          chatId,
-          "የሾፌር ምዝገባ ማስቀመጥ አልተቻለም። እባክዎ /start ብለው እንደገና ይሞክሩ።"
-        );
-      }
-      return;
-    }
-  }
-});
-
-async function registerTelegramWebhook() {
-  const baseUrl =
-    process.env.RENDER_EXTERNAL_URL || "https://guzo-plus-05wo.onrender.com";
-  if (!TELEGRAM_API || !baseUrl) {
-    console.log("TELEGRAM_BOT_TOKEN not set; skipping webhook registration.");
-    return;
-  }
-  try {
-    const webhookUrl = `${baseUrl.replace(/\/+$/, "")}/api/telegram/webhook`;
-    await fetch(`${TELEGRAM_API}/setWebhook`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url: webhookUrl }),
-    });
-  } catch (err) {
-    console.error("Failed to register Telegram webhook:", err);
-  }
-}
-
 app.get("/api/health", (req, res) => {
   res.json({
     ok: true,
@@ -515,206 +253,27 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-app.post("/api/admin/login", (req, res) => {
-  const password = String((req.body && req.body.password) || "");
-  if (password && password === ADMIN_PASSWORD) {
-    return res.json({ ok: true, message: "ገብተዋል" });
-  }
-  return res.status(401).json({ ok: false, message: "የይለፍ ቃል የተሳሳተ ነው" });
-});
-
-app.get("/api/rides", async (req, res) => {
-  try {
-    const rides = await getAllRides();
-    res.json({ ok: true, rides });
-  } catch (err) {
-    res.status(500).json({ ok: false, message: "የጉዞ ዝርዝር ማምጣት አልተቻለም" });
-  }
-});
-
-app.post("/api/rides", async (req, res) => {
-  try {
-    const body = req.body || {};
-    const fullName = String(body.fullName || "").trim();
-    const phone = String(body.phone || "").trim();
-    const pickup = String(body.pickup || "").trim();
-    const dropoff = String(body.dropoff || "").trim();
-    const vehicleType = String(body.vehicleType || "ባጃጅ (Bajaj)").trim();
-    const attachedPhoto = String(
-      body.photoUrl ||
-        body.photo ||
-        body.imageUrl ||
-        body.image ||
-        ""
-    ).trim();
-
-    if (!fullName || !phone || !pickup || !dropoff) {
-      return res
-        .status(400)
-        .json({ ok: false, message: "እባክዎ ሁሉንም የጉዞ መረጃ በትክክል ይሙሉ" });
-    }
-
-    const ride = await createRide({
-      fullName,
-      phone,
-      pickup,
-      dropoff,
-      vehicleType,
-      photoUrl: attachedPhoto,
-    });
-
-    if (NOTIFY_CHAT_ID) {
-      const alertText =
-        `🚖 አዲስ የጉዞ ጥያቄ (ጉዞ ፕላስ)\n` +
-        `• መለያ: ${ride.id || ride._id || "-"}\n` +
-        `• ስም: ${ride.fullName}\n` +
-        `• ስልክ: ${ride.phone}\n` +
-        `• ተሽከርካሪ: ${ride.vehicleType}\n` +
-        `• መነሻ: ${ride.pickup}\n` +
-        `• መድረሻ: ${ride.dropoff}`;
-
-      await sendTelegramMessage(NOTIFY_CHAT_ID, alertText);
-
-      const photoToSend =
-        attachedPhoto || ride.photoUrl || ride.photo || ride.imageUrl || "";
-      if (photoToSend) {
-        await sendTelegramPhoto(
-          NOTIFY_CHAT_ID,
-          photoToSend,
-          `📸 ${ride.fullName} - ${ride.pickup} → ${ride.dropoff}`
-        );
-      }
-    }
-
-    res.status(201).json({ ok: true, message: "የጉዞ ጥያቄ ተመዝግቧል", ride });
-  } catch (err) {
-    res.status(500).json({ ok: false, message: "የጉዞ ጥያቄ መመዝገብ አልተቻለም" });
-  }
-});
-
-app.post("/api/rides/:id/assign-driver", async (req, res) => {
-  try {
-    const rideId = String(req.params.id || "").trim();
-    const driverId = String((req.body && req.body.driverId) || "").trim();
-    if (!rideId || !driverId) {
-      return res
-        .status(400)
-        .json({ ok: false, message: "የጉዞ መለያ እና የሾፌር መለያ ያስፈልጋሉ" });
-    }
-    const result = await assignDriverToRide(rideId, driverId);
-    if (result.error) {
-      return res.status(result.status || 400).json({ ok: false, message: result.error });
-    }
-    res.json({ ok: true, ride: result.ride });
-  } catch (err) {
-    res.status(500).json({ ok: false, message: "ሾፌር መመደብ አልተቻለም" });
-  }
-});
-
-app.get("/api/drivers", async (req, res) => {
-  try {
-    const drivers = await getAllDrivers();
-    res.json({ ok: true, drivers });
-  } catch (err) {
-    res.status(500).json({ ok: false, message: "የሾፌሮች ዝርዝር ማምጣት አልተቻለም" });
-  }
-});
-
-app.post("/api/drivers", async (req, res) => {
-  try {
-    const body = req.body || {};
-    const fullName = String(body.fullName || body.driverName || "").trim();
-    const phone = String(body.phone || body.driverPhone || "").trim();
-    const vehicleType = String(body.vehicleType || "").trim();
-    const plateNumber = String(body.plateNumber || "").trim();
-    const licenseNumber = String(body.licenseNumber || "").trim();
-    const driverPhoto = String(body.driverPhoto || "").trim();
-
-    if (!fullName || !phone || !vehicleType || !plateNumber || !licenseNumber) {
-      return res.status(400).json({
-        ok: false,
-        message: "እባክዎ ሙሉ ስም፣ ስልክ፣ ተሽከርካሪ፣ ታርጋ እና ፈቃድ ቁጥር ያስገቡ",
-      });
-    }
-
-    if (!driverPhoto) {
-      return res.status(400).json({ ok: false, message: "እባክዎ የሾፌር ፎቶ ያስገቡ" });
-    }
-
-    const driver = await createDriver({
-      fullName,
-      phone,
-      vehicleType,
-      plateNumber,
-      licenseNumber,
-      driverPhoto,
-    });
-
-    if (NOTIFY_CHAT_ID && driverPhoto && driverPhoto !== "telegram-bot") {
-      await sendTelegramPhoto(
-        NOTIFY_CHAT_ID,
-        driverPhoto,
-        `🪪 አዲስ ሾፌር፦ ${driver.fullName} (${driver.plateNumber})`
-      );
-    }
-
-    res.status(201).json({ ok: true, message: "አዲስ አሽከርካሪ በስኬት ተመዝግቧል", driver });
-  } catch (err) {
-    res.status(500).json({ ok: false, message: "የአሽከርካሪ ምዝገባ አልተቻለም" });
-  }
-});
-
 app.get("/manifest.json", (req, res) => {
-  const candidates = [
-    path.join(publicDir, "manifest.json"),
-    path.join(__dirname, "manifest.json"),
-  ];
-  const existing = candidates.find((p) => fs.existsSync(p));
-  if (existing) return res.sendFile(existing);
-
-  res.type("application/manifest+json").json({
-    id: "/",
-    name: "ጉዞ ፕላስ (Guzo Plus)",
+  res.setHeader("Content-Type", "application/manifest+json; charset=utf-8");
+  res.json({
+    name: "ጉዞ ፕላስ - Guzo Plus",
     short_name: "ጉዞ ፕላስ",
     start_url: "/",
     scope: "/",
     display: "standalone",
-    orientation: "portrait",
-    lang: "am",
     background_color: "#FFFFFF",
     theme_color: "#1B5E20",
     icons: [
-      {
-        src: "/icon-192.png",
-        sizes: "192x192",
-        type: "image/png",
-        purpose: "any",
-      },
-      {
-        src: "/icon-512.png",
-        sizes: "512x512",
-        type: "image/png",
-        purpose: "any maskable",
-      },
+      { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" },
     ],
   });
 });
 
-app.get("/sw.js", (req, res) => {
-  const candidates = [
-    path.join(publicDir, "sw.js"),
-    path.join(__dirname, "sw.js"),
-  ];
-  const existing = candidates.find((p) => fs.existsSync(p));
-  if (existing) return res.sendFile(existing);
-
-  res
-    .type("application/javascript")
-    .send(
-      'self.addEventListener("install", () => self.skipWaiting());\n' +
-        'self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));\n'
-    );
-});
+if (fs.existsSync(publicDir)) {
+  app.use(express.static(publicDir));
+}
+app.use(express.static(__dirname));
 
 app.get(["/", "/admin", "/index.html"], (req, res) => {
   const candidates = [
@@ -728,8 +287,7 @@ app.get(["/", "/admin", "/index.html"], (req, res) => {
   res.status(404).send("index.html not found");
 });
 
-app.listen(PORT, () => {
+app.listen(PORT, async () => {
   console.log(`Guzo Plus server listening on port ${PORT}`);
-  initDatabase();
-  registerTelegramWebhook();
+  await initDatabase();
 });
