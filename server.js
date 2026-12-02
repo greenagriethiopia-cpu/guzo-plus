@@ -1,293 +1,339 @@
 const express = require("express");
+const mongoose = require("mongoose");
+const cors = require("cors");
 const path = require("path");
 const fs = require("fs");
-const { MongoClient } = require("mongodb");
 
 const app = express();
-const PORT = process.env.PORT || 3000;
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "";
-const TELEGRAM_BOT_TOKEN = String(process.env.TELEGRAM_BOT_TOKEN || "").trim();
-const TELEGRAM_API = TELEGRAM_BOT_TOKEN
-  ? `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}`
-  : "";
+const PORT = process.env.PORT || 10000;
 
-const NOTIFY_CHAT_ID = String(
-  process.env.TELEGRAM_CHAT_ID ||
-    process.env.CHAT_ID ||
-    process.env.ADMIN_CHAT_ID ||
-    ""
-).trim();
+// ከ Render Environment Variables ብቻ ይነበባል
+const TELEGRAM_BOT_TOKEN = (process.env.TELEGRAM_BOT_TOKEN || "").trim();
+const TELEGRAM_CHAT_ID = (process.env.TELEGRAM_CHAT_ID || "").trim();
+const MONGODB_URI = (process.env.MONGODB_URI || "").trim();
 
-const MONGODB_URI = String(
-  process.env.MONGODB_URI || process.env.MONGO_URL || ""
-).trim();
-const MONGODB_DB_NAME = String(process.env.MONGODB_DB_NAME || "guzo_plus").trim();
+app.use(cors());
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 
+// Static PWA / Frontend ፋይሎች
 const publicDir = path.join(__dirname, "public");
-const dataFilePath = path.join(__dirname, "guzo-data.json");
-
-let mongoClient = null;
-let dbInstance = null;
-let ridesCol = null;
-let driversCol = null;
-const telegramSessions = new Map();
-
-app.use(express.json({ limit: "15mb" }));
-app.use(express.urlencoded({ extended: true, limit: "15mb" }));
-
-function makeId() {
-  return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+if (fs.existsSync(publicDir)) {
+  app.use(express.static(publicDir));
+} else {
+  app.use(express.static(__dirname));
 }
 
-function serializeDoc(doc) {
-  if (!doc) return null;
-  return {
-    ...doc,
-    id: doc.id || (doc._id ? String(doc._id) : makeId()),
-  };
-}
+// --- Schemas & Models ---
+let useMongo = false;
+let Ride = null;
+let Driver = null;
 
-function buildObjectIdFilter(id) {
-  return { $or: [{ id: String(id) }, { _id: String(id) }] };
-}
+const rideSchema = new mongoose.Schema(
+  {
+    passengerName: { type: String, required: true, trim: true },
+    phone: { type: String, required: true, trim: true },
+    pickup: { type: String, required: true, trim: true },
+    dropoff: { type: String, required: true, trim: true },
+    vehicleType: { type: String, default: "Bajaj" },
+    tripType: { type: String, default: "Shared" },
+    status: { type: String, default: "pending" },
+  },
+  { timestamps: true }
+);
 
-function readLocalStore() {
+const driverSchema = new mongoose.Schema(
+  {
+    fullName: { type: String, required: true, trim: true },
+    phone: { type: String, required: true, trim: true },
+    vehicleType: { type: String, default: "Bajaj" },
+    plateNumber: { type: String, default: "" },
+    status: { type: String, default: "active" },
+  },
+  { timestamps: true }
+);
+
+// Local JSON fallback (MongoDB ካልተገናኘ ብቻ)
+const localDataFile = path.join(__dirname, "guzo_plus_data.json");
+function readLocalData() {
+  if (!fs.existsSync(localDataFile)) {
+    return { rides: [], drivers: [] };
+  }
   try {
-    if (!fs.existsSync(dataFilePath)) {
-      return { rides: [], drivers: [] };
-    }
-    const raw = fs.readFileSync(dataFilePath, "utf8");
-    const parsed = JSON.parse(raw);
-    return {
-      rides: Array.isArray(parsed.rides) ? parsed.rides : [],
-      drivers: Array.isArray(parsed.drivers) ? parsed.drivers : [],
-    };
-  } catch (err) {
-    console.error("Failed to read local store:", err);
+    return JSON.parse(fs.readFileSync(localDataFile, "utf8"));
+  } catch {
     return { rides: [], drivers: [] };
   }
 }
-
-function writeLocalStore(store) {
-  try {
-    fs.writeFileSync(
-      dataFilePath,
-      JSON.stringify(
-        {
-          rides: Array.isArray(store.rides) ? store.rides : [],
-          drivers: Array.isArray(store.drivers) ? store.drivers : [],
-        },
-        null,
-        2
-      ),
-      "utf8"
-    );
-  } catch (err) {
-    console.error("Failed to write local store:", err);
-  }
+function writeLocalData(data) {
+  fs.writeFileSync(localDataFile, JSON.stringify(data, null, 2));
 }
 
-async function initDatabase() {
-  if (!MONGODB_URI) {
-    console.warn("MONGODB_URI አልተገኘም፤ የአካባቢ JSON ማከማቻ (local-json) ጥቅም ላይ ይውላል።");
+// --- Telegram Helper ---
+async function sendTelegramMessage(text) {
+  if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) {
+    console.warn("TELEGRAM_BOT_TOKEN ወይም TELEGRAM_CHAT_ID በ Environment አልተዋቀረም።");
     return;
   }
-
   try {
-    mongoClient = new MongoClient(MONGODB_URI, {
-      serverSelectionTimeoutMS: 10000,
+    const url = `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`;
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        chat_id: TELEGRAM_CHAT_ID,
+        text,
+      }),
     });
-    await mongoClient.connect();
-    dbInstance = mongoClient.db(MONGODB_DB_NAME);
-    ridesCol = dbInstance.collection("rides");
-    driversCol = dbInstance.collection("drivers");
-
-    await ridesCol.createIndex({ createdAt: -1 }).catch(() => {});
-    await driversCol.createIndex({ createdAt: -1 }).catch(() => {});
-
-    console.log(`MongoDB ተገናኝቷል (${MONGODB_DB_NAME})`);
-  } catch (err) {
-    console.error("MongoDB ማገናኘት አልተቻለም፤ ወደ local-json ይቀጥላል:", err.message);
-    ridesCol = null;
-    driversCol = null;
-  }
-}
-
-async function getAllRides() {
-  if (ridesCol) {
-    const docs = await ridesCol.find({}).sort({ createdAt: -1 }).toArray();
-    return docs.map(serializeDoc);
-  }
-  const store = readLocalStore();
-  return [...store.rides].sort((a, b) =>
-    String(b.createdAt || "").localeCompare(String(a.createdAt || ""))
-  );
-}
-
-async function createRide(rideInput) {
-  const newRide = {
-    id: makeId(),
-    fullName: rideInput.fullName,
-    phone: rideInput.phone,
-    pickup: rideInput.pickup,
-    dropoff: rideInput.dropoff,
-    vehicleType: rideInput.vehicleType || "ባጃጅ (Bajaj)",
-    photoUrl: rideInput.photoUrl || "",
-    status: "pending",
-    driverId: null,
-    createdAt: new Date().toISOString(),
-  };
-
-  if (ridesCol) {
-    const result = await ridesCol.insertOne(newRide);
-    return serializeDoc({ ...newRide, _id: result.insertedId });
-  }
-
-  const store = readLocalStore();
-  store.rides.unshift(newRide);
-  writeLocalStore(store);
-  return newRide;
-}
-
-async function findDriverById(driverId) {
-  if (!driverId) return null;
-  if (driversCol) {
-    const doc = await driversCol.findOne(buildObjectIdFilter(driverId));
-    return serializeDoc(doc);
-  }
-  const store = readLocalStore();
-  return (
-    store.drivers.find(
-      (d) => String(d.id) === String(driverId) || String(d._id) === String(driverId)
-    ) || null
-  );
-}
-
-async function assignDriverToRide(rideId, driverId) {
-  const driver = await findDriverById(driverId);
-  if (!driver) {
-    return { error: "አሽከርካሪ አልተገኘም", status: 404 };
-  }
-
-  const assignedDriverName = driver.fullName || driver.driverName || "";
-  const assignedDriverPhone = driver.phone || driver.driverPhone || "";
-  const assignedLicenseNumber = driver.licenseNumber || "";
-  const assignedAt = new Date().toISOString();
-
-  const updateFields = {
-    driverId: String(driver.id),
-    assignedDriverName,
-    assignedDriverPhone,
-    assignedLicenseNumber,
-    status: "assigned",
-    assignedAt,
-  };
-
-  if (ridesCol) {
-    const res = await ridesCol.findOneAndUpdate(
-      buildObjectIdFilter(rideId),
-      { $set: updateFields },
-      { returnDocument: "after" }
-    );
-    const updatedDoc = res && res.value ? res.value : res;
-    if (!updatedDoc || !updatedDoc.pickup) {
-      return { error: "የጉዞ ጥያቄ አልተገኘም", status: 404 };
+    const data = await response.json();
+    if (!data.ok) {
+      console.error("Telegram መላክ አልተቻለም:", data.description);
     }
-    return { ride: serializeDoc(updatedDoc), status: 200 };
+  } catch (err) {
+    console.error("Telegram ስህተት:", err.message);
   }
-
-  const store = readLocalStore();
-  const idx = store.rides.findIndex(
-    (r) => String(r.id) === String(rideId) || String(r._id) === String(rideId)
-  );
-  if (idx === -1) {
-    return { error: "የጉዞ ጥያቄ አልተገኘም", status: 404 };
-  }
-  store.rides[idx] = { ...store.rides[idx], ...updateFields };
-  writeLocalStore(store);
-  return { ride: serializeDoc(store.rides[idx]), status: 200 };
 }
 
-async function getAllDrivers() {
-  if (driversCol) {
-    const docs = await driversCol.find({}).sort({ createdAt: -1 }).toArray();
-    return docs.map(serializeDoc);
-  }
-  const store = readLocalStore();
-  return [...store.drivers].sort((a, b) =>
-    String(b.createdAt || "").localeCompare(String(a.createdAt || ""))
-  );
-}
-
-async function createDriver(driverInput) {
-  const newDriver = {
-    id: makeId(),
-    fullName: driverInput.fullName,
-    phone: driverInput.phone,
-    vehicleType: driverInput.vehicleType,
-    plateNumber: driverInput.plateNumber,
-    licenseNumber: driverInput.licenseNumber,
-    driverPhoto: driverInput.driverPhoto,
-    status: "active",
-    createdAt: new Date().toISOString(),
-  };
-
-  if (driversCol) {
-    const result = await driversCol.insertOne(newDriver);
-    return serializeDoc({ ...newDriver, _id: result.insertedId });
-  }
-
-  const store = readLocalStore();
-  store.drivers.unshift(newDriver);
-  writeLocalStore(store);
-  return newDriver;
-}
-
+// --- Health Check ---
 app.get("/api/health", (req, res) => {
   res.json({
     ok: true,
     service: "Guzo Plus",
-    storage: ridesCol ? "mongodb" : "local-json",
-    telegramConfigured: Boolean(TELEGRAM_API),
+    storage: useMongo ? "mongodb" : "local-json",
+    telegramConfigured: Boolean(TELEGRAM_BOT_TOKEN && TELEGRAM_CHAT_ID),
     timestamp: new Date().toISOString(),
   });
 });
 
-app.get("/manifest.json", (req, res) => {
-  res.setHeader("Content-Type", "application/manifest+json; charset=utf-8");
-  res.json({
-    name: "ጉዞ ፕላስ - Guzo Plus",
-    short_name: "ጉዞ ፕላስ",
-    start_url: "/",
-    scope: "/",
-    display: "standalone",
-    background_color: "#FFFFFF",
-    theme_color: "#1B5E20",
-    icons: [
-      { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
-      { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" },
-    ],
-  });
-});
+// --- Create Ride Request ---
+app.post("/api/rides", async (req, res) => {
+  try {
+    const body = req.body || {};
+    const passengerName = (
+      body.passengerName ||
+      body.name ||
+      body.fullName ||
+      ""
+    )
+      .toString()
+      .trim();
+    const phone = (body.phone || body.phoneNumber || "").toString().trim();
+    const pickup = (body.pickup || body.origin || body.from || "")
+      .toString()
+      .trim();
+    const dropoff = (
+      body.dropoff ||
+      body.destination ||
+      body.to ||
+      ""
+    )
+      .toString()
+      .trim();
+    const vehicleType = (body.vehicleType || body.vehicle || "Bajaj")
+      .toString()
+      .trim();
+    const tripType = (body.tripType || "Shared").toString().trim();
 
-if (fs.existsSync(publicDir)) {
-  app.use(express.static(publicDir));
-}
-app.use(express.static(__dirname));
+    if (!passengerName || !phone || !pickup || !dropoff) {
+      return res.status(400).json({
+        ok: false,
+        error: "እባክዎ ስም፣ ስልክ፣ መነሻ እና መድረሻ በትክክል ይሙሉ።",
+      });
+    }
 
-app.get(["/", "/admin", "/index.html"], (req, res) => {
-  const candidates = [
-    path.join(publicDir, "index.html"),
-    path.join(__dirname, "index.html"),
-  ];
-  const existing = candidates.find((p) => fs.existsSync(p));
-  if (existing) {
-    return res.sendFile(existing);
+    let savedRide;
+    if (useMongo && Ride) {
+      savedRide = await Ride.create({
+        passengerName,
+        phone,
+        pickup,
+        dropoff,
+        vehicleType,
+        tripType,
+      });
+    } else {
+      const data = readLocalData();
+      savedRide = {
+        _id: `ride_${Date.now()}`,
+        passengerName,
+        phone,
+        pickup,
+        dropoff,
+        vehicleType,
+        tripType,
+        status: "pending",
+        createdAt: new Date().toISOString(),
+      };
+      data.rides.push(savedRide);
+      writeLocalData(data);
+    }
+
+    const tgText = [
+      "🚕 አዲስ የጉዞ ጥያቄ (ጉዞ ፕላስ)",
+      `• መለያ: ${savedRide._id}`,
+      `• ስም: ${passengerName}`,
+      `• ስልክ: ${phone}`,
+      `• ተሽከርካሪ: ${vehicleType} (${tripType})`,
+      `• መነሻ: ${pickup}`,
+      `• መድረሻ: ${dropoff}`,
+    ].join("\n");
+
+    await sendTelegramMessage(tgText);
+
+    return res.status(201).json({
+      ok: true,
+      message: "የጉዞ ጥያቄዎ በተሳካ ሁኔታ ተመዝግቧል።",
+      ride: savedRide,
+    });
+  } catch (err) {
+    console.error("POST /api/rides ስህተት:", err);
+    return res.status(500).json({
+      ok: false,
+      error: "የጉዞ ጥያቄ ማስገባት አልተቻለም።",
+    });
   }
-  res.status(404).send("index.html not found");
 });
 
-app.listen(PORT, async () => {
-  console.log(`Guzo Plus server listening on port ${PORT}`);
-  await initDatabase();
+// --- List Rides ---
+app.get("/api/rides", async (req, res) => {
+  try {
+    if (useMongo && Ride) {
+      const rides = await Ride.find().sort({ createdAt: -1 }).limit(100);
+      return res.json({ ok: true, rides });
+    }
+    const data = readLocalData();
+    return res.json({ ok: true, rides: data.rides.slice(-100).reverse() });
+  } catch (err) {
+    console.error("GET /api/rides ስህተት:", err);
+    return res.status(500).json({ ok: false, error: "መረጃ ማምጣት አልተቻለም።" });
+  }
 });
+
+// --- Register Driver ---
+app.post("/api/drivers", async (req, res) => {
+  try {
+    const body = req.body || {};
+    const fullName = (body.fullName || body.name || "").toString().trim();
+    const phone = (body.phone || body.phoneNumber || "").toString().trim();
+    const vehicleType = (body.vehicleType || body.vehicle || "Bajaj")
+      .toString()
+      .trim();
+    const plateNumber = (body.plateNumber || body.plate || "")
+      .toString()
+      .trim();
+
+    if (!fullName || !phone) {
+      return res.status(400).json({
+        ok: false,
+        error: "እባክዎ የአሽከርካሪ ስም እና ስልክ ቁጥር ያስገቡ።",
+      });
+    }
+
+    let savedDriver;
+    if (useMongo && Driver) {
+      savedDriver = await Driver.create({
+        fullName,
+        phone,
+        vehicleType,
+        plateNumber,
+      });
+    } else {
+      const data = readLocalData();
+      savedDriver = {
+        _id: `drv_${Date.now()}`,
+        fullName,
+        phone,
+        vehicleType,
+        plateNumber,
+        status: "active",
+        createdAt: new Date().toISOString(),
+      };
+      data.drivers.push(savedDriver);
+      writeLocalData(data);
+    }
+
+    await sendTelegramMessage(
+      `🚗 አዲስ አሽከርካሪ ተመዝግቧል\n• ስም: ${fullName}\n• ስልክ: ${phone}\n• ተሽከርካሪ: ${vehicleType}\n• ታርጋ: ${plateNumber || "-"}`
+    );
+
+    return res.status(201).json({
+      ok: true,
+      message: "አሽከርካሪ በተሳካ ሁኔታ ተመዝግቧል።",
+      driver: savedDriver,
+    });
+  } catch (err) {
+    console.error("POST /api/drivers ስህተት:", err);
+    return res.status(500).json({
+      ok: false,
+      error: "አሽከርካሪ መመዝገብ አልተቻለም።",
+    });
+  }
+});
+
+// --- Telegram Webhook Endpoint ---
+app.post("/api/telegram/webhook", async (req, res) => {
+  try {
+    const msg = req.body && req.body.message;
+    if (msg && msg.chat && msg.text && TELEGRAM_BOT_TOKEN) {
+      const chatId = msg.chat.id;
+      const text = msg.text.trim();
+      let reply =
+        "ወደ ጉዞ ፕላስ (Guzo Plus) እንኳን ደህና መጡ! ለመጀመር /start ይላኩ ወይም ድረ-ገጹን ይጠቀሙ።";
+
+      if (text === "/start") {
+        reply =
+          "🚕 ጉዞ ፕላስ (Guzo Plus) ቦት ዝግጁ ነው!\n• አዲስ የጉዞ ጥያቄዎች እና ምዝገባዎች እዚህ ይደርሳሉ።\n• ድረ-ገጽ: https://guzo-plus-05wo.onrender.com";
+      }
+
+      await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: chatId, text: reply }),
+      });
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("Webhook ስህተት:", err);
+    res.json({ ok: true });
+  }
+});
+
+// --- SPA / Frontend Fallback ---
+app.get("*", (req, res) => {
+  const indexInPublic = path.join(publicDir, "index.html");
+  const indexInRoot = path.join(__dirname, "index.html");
+  if (fs.existsSync(indexInPublic)) {
+    return res.sendFile(indexInPublic);
+  }
+  if (fs.existsSync(indexInRoot)) {
+    return res.sendFile(indexInRoot);
+  }
+  return res.status(404).send("Frontend index.html አልተገኘም።");
+});
+
+// --- Start Server & Connect MongoDB ---
+async function start() {
+  app.listen(PORT, () => {
+    console.log(`Guzo Plus server listening on port ${PORT}`);
+  });
+
+  if (!MONGODB_URI) {
+    console.warn("MONGODB_URI አልተገኘም፤ ወደ local-json ይቀጥላል።");
+    return;
+  }
+
+  try {
+    await mongoose.connect(MONGODB_URI, {
+      dbName: "guzo_plus",
+    });
+    Ride = mongoose.models.Ride || mongoose.model("Ride", rideSchema);
+    Driver = mongoose.models.Driver || mongoose.model("Driver", driverSchema);
+    useMongo = true;
+    console.log("MongoDB ተገናኝቷል (guzo_plus)");
+  } catch (err) {
+    useMongo = false;
+    console.error("MongoDB ማገናኘት አልተቻለም፤ ወደ local-json ይቀጥላል:", err.message);
+  }
+}
+
+start();
