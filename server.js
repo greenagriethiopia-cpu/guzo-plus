@@ -302,7 +302,24 @@ app.post("/api/telegram/webhook", async (req, res) => {
 app.get("*", (req, res) => {
   const indexInPublic = path.join(publicDir, "index.html");
   const indexInRoot = path.join(__dirname, "index.html");
-  if (fs.existsSync(indexInPublic)) {
+  if (fs.existsSync(indexInPublic)) {const path = require("path");
+const express = require("express");
+const app = express();
+
+// 1. manifest.json, sw.js እና /icons ያሉበትን አቃፊ static አድርገው ያስተናግዱ
+// ፋይሎቹ በፕሮጀክቱ root ውስጥ ካሉ (__dirname):
+app.use(express.static(__dirname));
+
+// ማሳሰቢያ፡ ፋይሎቹ በ public/ ውስጥ ከሆኑ በምትኩ ይህን ይጠቀሙ፦
+// app.use(express.static(path.join(__dirname, "public")));
+
+// 2. የ API routes እዚህ ይቀመጣሉ (/api/rides, /api/drivers, /api/telegram/webhook ወዘተ.)
+
+// 3. Catch-all / SPA fallback ሁልጊዜ ከ static እና ከ /api routes በኋላ ይሁን
+app.get("*", (req, res) => {
+  res.sendFile(path.join(__dirname, "index.html"));
+});
+
     return res.sendFile(indexInPublic);
   }
   if (fs.existsSync(indexInRoot)) {
