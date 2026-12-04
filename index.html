@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#1b7f4b" />
+  <link rel="manifest" href="/manifest.json" />
   <title>ጉዞ ፕላስ • Guzo Plus</title>
   <style>
     :root {
@@ -393,8 +394,17 @@
   </div>
 
   <script>
+    const API_BASE =
+      window.location.hostname.endsWith('onrender.com')
+        ? ''
+        : 'https://05wo.onrender.com';
+
     let cachedDrivers = [];
     let adminPassword = '';
+
+    function apiFetch(endpoint, options = {}) {
+      return fetch(`${API_BASE}${endpoint}`, options);
+    }
 
     function showAlert(elId, message, type = 'success') {
       const el = document.getElementById(elId);
@@ -428,7 +438,7 @@
       };
 
       try {
-        const res = await fetch('/api/rides', {
+        const res = await apiFetch('/api/rides', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
@@ -456,7 +466,7 @@
       };
 
       try {
-        const res = await fetch('/api/drivers', {
+        const res = await apiFetch('/api/drivers', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
@@ -477,7 +487,7 @@
     async function loginAdmin() {
       const pw = document.getElementById('adminPasswordInput').value;
       try {
-        const res = await fetch('/api/admin/login', {
+        const res = await apiFetch('/api/admin/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ password: pw })
@@ -498,7 +508,7 @@
     async function loadDrivers() {
       const listEl = document.getElementById('driverList');
       try {
-        const res = await fetch('/api/drivers');
+        const res = await apiFetch('/api/drivers');
         const data = await res.json();
         cachedDrivers = Array.isArray(data.drivers) ? data.drivers : [];
 
@@ -529,8 +539,8 @@
       const ridesEl = document.getElementById('adminRidesList');
       try {
         const [driversRes, ridesRes] = await Promise.all([
-          fetch('/api/drivers'),
-          fetch('/api/rides', {
+          apiFetch('/api/drivers'),
+          apiFetch('/api/rides', {
             headers: adminPassword ? { 'x-admin-password': adminPassword } : {}
           })
         ]);
@@ -592,7 +602,7 @@
       }
 
       try {
-        const res = await fetch(`/api/rides/${rideId}/assign`, {
+        const res = await apiFetch(`/api/rides/${rideId}/assign`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -610,6 +620,12 @@
       } catch (err) {
         showAlert('adminAlert', 'ምደባውን ማከናወን አልተቻለም', 'error');
       }
+    }
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      });
     }
 
     loadDrivers();
