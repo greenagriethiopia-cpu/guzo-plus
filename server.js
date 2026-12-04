@@ -9,6 +9,7 @@ const app = express();
 const PORT = process.env.PORT || 10000;
 const MONGO_URI = process.env.MONGO_URI || process.env.MONGODB_URI || '';
 const BOT_TOKEN = process.env.BOT_TOKEN || process.env.TELEGRAM_BOT_TOKEN || '';
+const ADMIN_CHAT_ID = process.env.ADMIN_CHAT_ID || process.env.TELEGRAM_CHAT_ID || '';
 
 app.use(cors());
 app.use(express.json());
@@ -48,6 +49,7 @@ const botDriverSchema = new mongoose.Schema({
   telegramId: { type: String, required: true, unique: true },
   name: { type: String, default: 'ሾፌር' },
   plateNumber: { type: String, required: true },
+  licenseNumber: { type: String, default: '' },
   isAvailable: { type: Boolean, default: true },
   createdAt: { type: Date, default: Date.now }
 });
@@ -61,6 +63,7 @@ const botTripSchema = new mongoose.Schema({
   driverId: { type: String, default: null },
   driverName: { type: String, default: null },
   plateNumber: { type: String, default: null },
+  licenseNumber: { type: String, default: '' },
   status: { type: String, enum: ['pending', 'accepted', 'completed', 'cancelled'], default: 'pending' },
   createdAt: { type: Date, default: Date.now }
 });
@@ -181,7 +184,7 @@ function registerBotHandlers(bot) {
         '🚖 *እንኳን ወደ ጉዞ ፕላስ (Guzo Plus) በደህና መጡ!*\n\n' +
         'እባክዎ የሚፈልጉትን አማራጭ ይምረጡ፡-\n' +
         '`1 -` 🧍 የተሳፋሪ ጉዞ ማዘዝ\n' +
-        '`2 -` 🚗 እንደ ሹፌር መመዝገብ / ታርጋ ማዘመን\n' +
+        '`2 -` 🚗 እንደ ሹፌር መመዝገብ / ታርጋ እና መንጃ ፈቃድ ማዘመን\n' +
         '`3 -` 🔄 የሹፌር ሁኔታ መቀያየር (Available / Busy)\n' +
         '`4 -` 📊 የሹፌር ገቢ እና የተጠናቀቁ ጉዞዎች',
         { parse_mode: 'Markdown' }
@@ -256,6 +259,7 @@ function registerBotHandlers(bot) {
             '📊 *የሹፌር ማጠቃለያ (Guzo Plus)*\n\n' +
             `👤 ሹፌር፡ *${existingDriver.name}*\n` +
             `🚘 ታርጋ፡ *${existingDriver.plateNumber}*\n` +
+            `🪪 መንጃ ፈቃድ፡ *${existingDriver.licenseNumber || 'አልተገለጸም'}*\n` +
             `📌 የአሁን ሁኔታ፡ *${existingDriver.isAvailable ? 'Available' : 'Busy'}*\n` +
             `🏁 የተጠናቀቁ ጉዞዎች፡ *${totalCompleted}*\n` +
             `💰 ግምታዊ ጠቅላላ ገቢ፡ *${totalEarnings} ብር*`,
@@ -332,6 +336,23 @@ function registerBotHandlers(bot) {
             console.error(`⚠️ Failed to notify driver ${drv.telegramId}:`, err.message);
           }
         }
+
+        if (ADMIN_CHAT_ID) {
+          try {
+            await bot.telegram.sendMessage(
+              ADMIN_CHAT_ID,
+              `📢 *የአስተዳደር ማሳወቂያ (Guzo Plus)*\n\n` +
+              `🧍 ተሳፋሪ፡ *${passengerName}* (\`${telegramId}\`)\n` +
+              `📍 መነሻ፡ *${pickup}*\n` +
+              `🏁 መድረሻ፡ *${destination}*\n` +
+              `💰 ግምታዊ ዋጋ፡ *${estimatedFare} ብር*\n` +
+              `🚗 ዝግጁ ሹፌሮች ብዛት፡ *${drivers.length}*`,
+              { parse_mode: 'Markdown' }
+            );
+          } catch (err) {
+            console.error('⚠️ Failed to notify admin:', err.message);
+          }
+        }
         return;
       }
 
@@ -341,7 +362,24 @@ function registerBotHandlers(bot) {
           return;
         }
 
+        userSessions.set(telegramId, {
+          step: 'awaiting_license',
+          name: session.name || passengerName,
+          plateNumber: text
+        });
+        await ctx.reply('🪪 *አሁን ደግሞ የሾፌር መንጃ ፈቃድ ቁጥርዎን ያስገቡ*', { parse_mode: 'Markdown' });
+        return;
+      }
+
+      if (session.step === 'awaiting_license') {
+        if (!text) {
+          await ctx.reply('⚠️ እባክዎ የሾፌር መንጃ ፈቃድ ቁጥር ያስገቡ።');
+          return;
+        }
+
         const driverName = session.name || passengerName;
+        const plateNumber = session.plateNumber;
+        const licenseNumber = text;
         userSessions.delete(telegramId);
 
         const driver = await BotDriver.findOneAndUpdate(
@@ -350,7 +388,8 @@ function registerBotHandlers(bot) {
             $set: {
               telegramId,
               name: driverName,
-              plateNumber: text,
+              plateNumber,
+              licenseNumber,
               isAvailable: true
             }
           },
@@ -361,10 +400,27 @@ function registerBotHandlers(bot) {
           '✅ *እንደ ሹፌር በተሳካ ሁኔታ ተመዝግበዋል!*\n\n' +
           `👤 ስም፡ *${driver.name}*\n` +
           `🚘 ታርጋ፡ *${driver.plateNumber}*\n` +
+          `🪪 መንጃ ፈቃድ፡ *${driver.licenseNumber}*\n` +
           '🟢 ሁኔታ፡ *ዝግጁ (Available)*\n' +
           'አዲስ የጉዞ ጥያቄዎች ሲመጡ ወዲያውኑ ይደርሰዎታል።',
           { parse_mode: 'Markdown' }
         );
+
+        if (ADMIN_CHAT_ID) {
+          try {
+            await bot.telegram.sendMessage(
+              ADMIN_CHAT_ID,
+              '🆕 *አዲስ ሹፌር ተመዝግቧል (Guzo Plus)*\n\n' +
+              `👤 ስም፡ *${driver.name}*\n` +
+              `🚘 ታርጋ፡ *${driver.plateNumber}*\n` +
+              `🪪 መንጃ ፈቃድ፡ *${driver.licenseNumber}*\n` +
+              `🆔 Telegram ID፡ \`${driver.telegramId}\``,
+              { parse_mode: 'Markdown' }
+            );
+          } catch (err) {
+            console.error('⚠️ Failed to notify admin about driver:', err.message);
+          }
+        }
       }
     } catch (err) {
       console.error('❌ Error handling message:', err.message);
@@ -396,7 +452,8 @@ function registerBotHandlers(bot) {
             status: 'accepted',
             driverId: driverTelegramId,
             driverName: driver.name || driverName,
-            plateNumber: driver.plateNumber
+            plateNumber: driver.plateNumber,
+            licenseNumber: driver.licenseNumber || ''
           }
         },
         { new: true }
@@ -420,6 +477,7 @@ function registerBotHandlers(bot) {
         `🏁 መድረሻ፡ *${claimedTrip.destination}*\n` +
         `💰 ግምታዊ ዋጋ፡ *${claimedTrip.estimatedFare} ብር*\n` +
         `🚘 የመኪና ታርጋ፡ *${claimedTrip.plateNumber || 'አልተገለጸም'}*\n` +
+        `🪪 መንጃ ፈቃድ፡ *${claimedTrip.licenseNumber || 'አልተገለጸም'}*\n` +
         '🔴 የሹፌር ሁኔታ፡ *Busy (በጉዞ ላይ)*\n\n' +
         'ጉዞውን ሲጨርሱ ወይም ሲሰርዙ ከታች ያሉትን ቁልፎች ይጠቀሙ፡-',
         {
@@ -438,6 +496,7 @@ function registerBotHandlers(bot) {
         '🎉 *ሹፌር ተገኝቷል! ጉዞዎ ተቀባይነት አግኝቷል።*\n\n' +
         `👤 ሹፌር፡ *${claimedTrip.driverName}*\n` +
         `🚘 የመኪና ታርጋ፡ *${claimedTrip.plateNumber}*\n` +
+        `🪪 መንጃ ፈቃድ፡ *${claimedTrip.licenseNumber || 'አልተገለጸም'}*\n` +
         `📍 መነሻ፡ *${claimedTrip.pickup}*\n` +
         `🏁 መድረሻ፡ *${claimedTrip.destination}*\n` +
         `💰 ግምታዊ ዋጋ፡ *${claimedTrip.estimatedFare} ብር*`,
