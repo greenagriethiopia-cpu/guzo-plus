@@ -12,37 +12,6 @@ const BOT_TOKEN = process.env.BOT_TOKEN || process.env.TELEGRAM_BOT_TOKEN || '';
 const ADMIN_CHAT_ID = process.env.ADMIN_CHAT_ID || process.env.TELEGRAM_CHAT_ID || '';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
 
-function requireAdminAuth(req, res, next) {
-  if (!ADMIN_PASSWORD) {
-    return next();
-  }
-  const providedPassword =
-    req.headers['x-admin-password'] ||
-    req.body?.adminPassword ||
-    req.query?.adminPassword ||
-    '';
-
-  if (providedPassword !== ADMIN_PASSWORD) {
-    return res.status(401).json({ message: 'የአስተዳደር ፓስወርድ የተሳሳተ ነው ወይም አልገባም' });
-  }
-  return next();
-}
-
-app.post('/api/admin/login', (req, res) => {
-  const { password } = req.body || {};
-  if (!ADMIN_PASSWORD) {
-    return res.json({ ok: true, message: 'ADMIN_PASSWORD አልተዋቀረም' });
-  }
-  if (!password || password !== ADMIN_PASSWORD) {
-    return res.status(401).json({ ok: false, message: 'የአስተዳደር ፓስወርድ የተሳሳተ ነው' });
-  }
-  return res.json({ ok: true, message: 'በተሳካ ሁኔታ ገብተዋል' });
-});
-
-// የነባሩን GET /api/rides እና GET /api/drivers መስኮች በ requireAdminAuth ይጠብቁ፡-
-// app.get('/api/rides', requireAdminAuth, async (req, res) => { ... })
-// app.get('/api/drivers', requireAdminAuth, async (req, res) => { ... })
-
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -73,6 +42,7 @@ const webDriverSchema = new mongoose.Schema({
   vehicleType: { type: String, default: 'ባጃጅ' },
   plateNumber: { type: String, required: true },
   licenseNumber: { type: String, default: '' },
+  isAvailable: { type: Boolean, default: true },
   createdAt: { type: Date, default: Date.now }
 });
 
@@ -105,6 +75,28 @@ const WebDriver = mongoose.models.WebDriver || mongoose.model('WebDriver', webDr
 const BotDriver = mongoose.models.BotDriver || mongoose.model('BotDriver', botDriverSchema);
 const BotTrip = mongoose.models.BotTrip || mongoose.model('BotTrip', botTripSchema);
 
+// --- Optional Admin Password Check ---
+function checkAdminPassword(req) {
+  if (!ADMIN_PASSWORD) return true;
+  const provided =
+    req.headers['x-admin-password'] ||
+    req.body?.adminPassword ||
+    req.query?.adminPassword ||
+    '';
+  return provided === ADMIN_PASSWORD;
+}
+
+app.post('/api/admin/login', (req, res) => {
+  if (!ADMIN_PASSWORD) {
+    return res.json({ ok: true, message: 'ADMIN_PASSWORD አልተዋቀረም' });
+  }
+  const { password } = req.body || {};
+  if (!password || password !== ADMIN_PASSWORD) {
+    return res.status(401).json({ ok: false, message: 'የአስተዳደር ፓስወርድ የተሳሳተ ነው' });
+  }
+  return res.json({ ok: true, message: 'በተሳካ ሁኔታ ገብተዋል' });
+});
+
 // --- REST API Routes ---
 app.get('/api/health', (req, res) => {
   res.json({ ok: true, service: 'Guzo Plus' });
@@ -112,6 +104,9 @@ app.get('/api/health', (req, res) => {
 
 app.get('/api/rides', async (req, res) => {
   try {
+    if (req.query?.requireAuth === '1' && !checkAdminPassword(req)) {
+      return res.status(401).json({ message: 'የአስተዳደር ፓስወርድ ያስፈልጋል' });
+    }
     const rides = await Ride.find().sort({ createdAt: -1 });
     res.json({ rides });
   } catch (err) {
@@ -129,6 +124,28 @@ app.post('/api/rides', async (req, res) => {
     res.status(201).json({ message: 'የጉዞ ጥያቄዎ በተሳካ ሁኔታ ተልኳል!', ride });
   } catch (err) {
     res.status(500).json({ message: 'የጉዞ ጥያቄ መመዝገብ አልተቻለም' });
+  }
+});
+
+app.patch('/api/rides/:id', async (req, res) => {
+  try {
+    const { status, assignedDriverName, assignedLicenseNumber } = req.body || {};
+    const updateFields = {};
+    if (status) updateFields.status = status;
+    if (assignedDriverName !== undefined) updateFields.assignedDriverName = assignedDriverName;
+    if (assignedLicenseNumber !== undefined) updateFields.assignedLicenseNumber = assignedLicenseNumber;
+
+    const ride = await Ride.findByIdAndUpdate(
+      req.params.id,
+      { $set: updateFields },
+      { new: true }
+    );
+    if (!ride) {
+      return res.status(404).json({ message: 'የጉዞ ጥያቄው አልተገኘም' });
+    }
+    res.json({ message: 'የጉዞ ሁኔታ ተዘምኗል', ride });
+  } catch (err) {
+    res.status(500).json({ message: 'የጉዞ ሁኔታ ማዘመን አልተቻለም' });
   }
 });
 
