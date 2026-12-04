@@ -1,573 +1,86 @@
 <!DOCTYPE html>
 <html lang="am">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#1b7f4b" />
-  <title>ጉዞ ፕላስ • Guzo Plus</title>
-  <link rel="manifest" href="/manifest.json" />
-  <style>
-    :root {
-      --green: #1b7f4b;
-      --green-dark: #145c36;
-      --blue: #0b63b6;
-      --bg: #f4f7f5;
-      --card: #ffffff;
-      --text: #18221c;
-      --muted: #5b6860;
-      --border: #dce4df;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.5;
-    }
-    .wrap {
-      max-width: 680px;
-      margin: 0 auto;
-      padding: 16px;
-    }
-    .hero {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 18px;
-      margin-bottom: 14px;
-      text-align: center;
-    }
-    .badge {
-      display: inline-block;
-      background: #e2f5ea;
-      color: var(--green-dark);
-      font-weight: 700;
-      padding: 4px 12px;
-      border-radius: 999px;
-      font-size: 13px;
-      margin-bottom: 8px;
-    }
-    h1 {
-      margin: 4px 0 8px;
-      color: var(--green);
-      font-size: 24px;
-    }
-    h2 {
-      margin: 0 0 14px;
-      font-size: 20px;
-      color: var(--green-dark);
-    }
-    h3 {
-      margin: 18px 0 8px;
-      font-size: 16px;
-    }
-    .role-tabs {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      margin-bottom: 16px;
-    }
-    .tab-btn {
-      padding: 11px 8px;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      background: var(--card);
-      color: var(--text);
-      font-weight: 700;
-      font-size: 14px;
-      cursor: pointer;
-    }
-    .tab-btn.active {
-      background: var(--green);
-      color: #fff;
-      border-color: var(--green);
-    }
-    .tab-btn.driver-tab.active {
-      background: var(--blue);
-      border-color: var(--blue);
-    }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 18px;
-      margin-bottom: 16px;
-      display: none;
-    }
-    .card.active-panel {
-      display: block;
-    }
-    .field {
-      margin-bottom: 12px;
-    }
-    label {
-      display: block;
-      font-weight: 600;
-      margin-bottom: 5px;
-      font-size: 14px;
-    }
-    input, select {
-      width: 100%;
-      padding: 10px 12px;
-      border: 1px solid #c5d1ca;
-      border-radius: 9px;
-      font-size: 15px;
-      background: #fff;
-    }
-    .btn {
-      width: 100%;
-      padding: 12px 16px;
-      border: none;
-      border-radius: 10px;
-      font-size: 15px;
-      font-weight: 700;
-      color: #fff;
-      background: var(--green);
-      cursor: pointer;
-    }
-    .btn:hover { background: var(--green-dark); }
-    .btn-blue { background: var(--blue); }
-    .btn-blue:hover { background: #084a88; }
-    .btn-sm {
-      width: auto;
-      padding: 8px 14px;
-      font-size: 14px;
-    }
-    .status-banner {
-      display: none;
-      padding: 11px 14px;
-      border-radius: 10px;
-      margin-bottom: 12px;
-      font-weight: 600;
-      font-size: 14px;
-    }
-    .status-banner.show { display: block; }
-    .status-success {
-      background: #e2f5ea;
-      color: #115230;
-      border: 1px solid #9fd8b7;
-    }
-    .status-error {
-      background: #fde8e8;
-      color: #8b1e1e;
-      border: 1px solid #f5b5b5;
-    }
-    .item-box {
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px;
-      margin-bottom: 10px;
-      background: #fafcfb;
-    }
-    .assign-row {
-      display: flex;
-      gap: 8px;
-      margin-top: 10px;
-      flex-wrap: wrap;
-    }
-    .assign-row select {
-      flex: 1;
-      min-width: 180px;
-    }
-    .driver-thumb {
-      width: 72px;
-      height: 72px;
-      object-fit: cover;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      margin-top: 8px;
-      display: block;
-    }
-    .muted { color: var(--muted); font-size: 13px; }
-    .footer {
-      text-align: center;
-      color: var(--muted);
-      font-size: 13px;
-      padding: 12px 0 24px;
-    }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ሰላም ክሊኒክ | Selam Clinic</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 0; background: #f0f4f8; color: #333; }
+        header { background: linear-gradient(135deg, #008080, #004d4d); color: white; padding: 40px 20px; text-align: center; box-shadow: 0 4px 10px rgba(0,0,0,0.15); }
+        header h1 { margin: 0; font-size: 2.2em; font-weight: 700; }
+        header p { margin-top: 10px; font-size: 1.1em; opacity: 0.9; }
+        .container { max-width: 900px; margin: 30px auto; padding: 0 20px; text-align: center; }
+        .grid { display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; margin-top: 25px; }
+        .card { background: white; border-radius: 12px; padding: 20px; width: 100%; max-width: 400px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); text-align: left; }
+        .card h3 { color: #008080; margin-top: 0; font-size: 1.3em; border-bottom: 2px solid #e6f2f2; padding-bottom: 8px; }
+        .card p { font-size: 0.95em; line-height: 1.6; color: #555; }
+        .media-box { width: 100%; height: 200px; border-radius: 8px; overflow: hidden; margin-bottom: 15px; background: #e8f4f4; display: flex; align-items: center; justify-content: center; }
+        .services-list { list-style: none; padding: 0; margin: 10px 0; }
+        .services-list li { padding: 8px 0; border-bottom: 1px solid #eee; display: flex; align-items: center; gap: 10px; font-size: 0.95em; }
+        .services-list li::before { content: "✓"; color: #008080; font-weight: bold; }
+        footer { background: #333; color: white; text-align: center; padding: 20px; margin-top: 50px; font-size: 0.9em; }
+    </style>
 </head>
 <body>
-  <div class="wrap">
-    <section class="hero">
-      <div class="badge">ጉዞ ፕላስ • Guzo Plus</div>
-      <h1>የተሳፋሪ እና የሾፌር አገልግሎት</h1>
-      <p class="muted">ለተሳፋሪ የተለየ የጉዞ ጥያቄ ቅጽ እና ለሾፌር የተለየ የምዝገባ ቅጽ።</p>
-    </section>
-
-    <nav class="role-tabs" aria-label="የአገልግሎት ምርጫ">
-      <button type="button" id="tabPassenger" class="tab-btn active" data-target="panel-passenger">
-        ተሳፋሪ (ጉዞ)
-      </button>
-      <button type="button" id="tabDriver" class="tab-btn driver-tab" data-target="panel-driver">
-        ሾፌር (ምዝገባ)
-      </button>
-      <button type="button" id="tabAdmin" class="tab-btn" data-target="panel-admin">
-        አስተዳደር
-      </button>
-    </nav>
-
-    <section id="panel-passenger" class="card active-panel">
-      <h2>የተሳፋሪ የጉዞ ጥያቄ (Passenger Ride Request)</h2>
-      <div id="rideBanner" class="status-banner" role="status"></div>
-      <form id="rideForm">
-        <div class="field">
-          <label for="rideName">የተሳፋሪ ሙሉ ስም</label>
-          <input id="rideName" name="fullName" type="text" required placeholder="ለምሳሌ፡ አበበ ከበደ" />
+    <header>
+        <h1>ሰላም ክሊኒክ (Selam Clinic)</h1>
+        <p>ለጤናዎ ትጉህ ረዳት — ዘመናዊ የህክምና አገልግሎት በ AI የታገዘ</p>
+    </header>
+    <div class="container">
+        <div style="background: white; border-radius: 12px; padding: 25px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); margin-bottom: 30px;">
+            <h2 style="color: #008080; margin-top: 0;">እንኳን ወደ ሰላም ክሊኒክ በደህና መጡ!</h2>
+            <p style="font-size: 1.05em; line-height: 1.7; color: #444;">
+                ክሊኒካችን ዘመናዊ የህክምና መሳሪያዎችንና የ AI ቴክኖሎጂን በማቀናጀት ቀልጣፋ እና አስተማማኝ የጤና አገልግሎት ይሰጣል። በስተቀኝ ከታች ያለውን የቻት ምልክት በመጫን ከ AI ረዳታችን ጋር በጽሁፍ ወይም በድምፅ መወያየት ይችላሉ።
+            </p>
         </div>
-        <div class="field">
-          <label for="ridePhone">የተሳፋሪ ስልክ ቁጥር</label>
-          <input id="ridePhone" name="phone" type="tel" required placeholder="09..." />
+        <div class="grid">
+            <div class="card">
+                <div class="media-box">
+                    <svg width="100%" height="100%" viewBox="0 0 400 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="400" height="200" fill="#008080"/>
+                        <circle cx="200" cy="85" r="35" fill="#E6F2F2"/>
+                        <path d="M160 145C160 125 177 110 200 110C223 110 240 125 240 145" stroke="#E6F2F2" stroke-width="8" stroke-linecap="round"/>
+                        <text x="50%" y="180" dominant-baseline="middle" text-anchor="middle" fill="#FFFFFF" font-size="14" font-weight="bold">የሰላም ክሊኒክ የህክምና ቡድን</text>
+                    </svg>
+                </div>
+                <h3>የሙያተኛ እንክብካቤ</h3>
+                <p>በተለያዩ የሕክምና ዘርፎች የካበተ ልምድ ያላቸው ባለሙያዎቻችን እና የ AI ረዳታችን ፈጣን ምላሽ ለመስጠት ዝግጁ ናቸው።</p>
+            </div>
+            <div class="card">
+                <div class="media-box">
+                    <svg width="100%" height="100%" viewBox="0 0 400 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="400" height="200" fill="#004D4D"/>
+                        <circle cx="200" cy="100" r="40" fill="#008080"/>
+                        <polygon points="190,85 220,100 190,115" fill="#FFFFFF"/>
+                        <text x="50%" y="175" dominant-baseline="middle" text-anchor="middle" fill="#E6F2F2" font-size="13">የቪዲዮ ማብራሪያ (Demo Video)</text>
+                    </svg>
+                </div>
+                <h3>የምንሰጣቸው አገልግሎቶች</h3>
+                <ul class="services-list">
+                    <li>ጠቅላላ የህክምና ምርመራ</li>
+                    <li>የእናቶችና ህፃናት ጤና እንክብካቤ</li>
+                    <li>የላቦራቶሪና የዲያግኖስቲክስ አገልግሎት</li>
+                    <li>የ 24/7 AI የጤና መረጃና ቀጠሮ ረዳት</li>
+                </ul>
+            </div>
         </div>
-        <div class="field">
-          <label for="ridePickup">መነሻ ቦታ (Pickup)</label>
-          <input id="ridePickup" name="pickup" type="text" required placeholder="ለምሳሌ፡ ጎተራ" />
-        </div>
-        <div class="field">
-          <label for="rideDropoff">መድረሻ ቦታ (Drop-off)</label>
-          <input id="rideDropoff" name="dropoff" type="text" required placeholder="ለምሳሌ፡ ቦሌ" />
-        </div>
-        <button class="btn" type="submit">ጉዞ ይጠይቁ</button>
-      </form>
-    </section>
-
-    <section id="panel-driver" class="card">
-      <h2>የአሽከርካሪ ምዝገባ ቅጽ (Driver Registration)</h2>
-      <div id="driverBanner" class="status-banner" role="status"></div>
-      <form id="driverForm">
-        <div class="field">
-          <label for="driverName">የአሽከርካሪ ሙሉ ስም</label>
-          <input id="driverName" name="driverName" type="text" required placeholder="ለምሳሌ፡ ታደሰ በቀለ" />
-        </div>
-        <div class="field">
-          <label for="driverPhone">የአሽከርካሪ ስልክ ቁጥር</label>
-          <input id="driverPhone" name="driverPhone" type="tel" required placeholder="09..." />
-        </div>
-        <div class="field">
-          <label for="vehicleType">የተሽከርካሪ ዓይነት (Vehicle Type)</label>
-          <select id="vehicleType" name="vehicleType" required>
-            <option value="Sedan / ሴዳን">Sedan / ሴዳን</option>
-            <option value="Minivan / ሚኒባስ">Minivan / ሚኒባስ</option>
-            <option value="SUV / ኤስ.ዩ.ቪ">SUV / ኤስ.ዩ.ቪ</option>
-            <option value="Bajaj / ባጃጅ">Bajaj / ባጃጅ</option>
-            <option value="Motorcycle / ሞተርሳይክል">Motorcycle / ሞተርሳይክል</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="plateNumber">የሰሌዳ ቁጥር (Plate Number)</label>
-          <input id="plateNumber" name="plateNumber" type="text" required placeholder="ለምሳሌ፡ 3-A12345 AA" />
-        </div>
-        <div class="field">
-          <label for="licenseNumber">መንጃ ፈቃድ ቁጥር (License Number)</label>
-          <input id="licenseNumber" name="licenseNumber" type="text" required placeholder="ለምሳሌ፡ DL-123456" />
-        </div>
-        <div class="field">
-          <label for="driverPhoto">የመንጃ ፈቃድ ወይም የአሽከርካሪ ፎቶ (Photo)</label>
-          <input id="driverPhoto" name="driverPhoto" type="file" accept="image/*" required />
-          <img id="photoPreview" class="driver-thumb" alt="የፎቶ ቅድመ እይታ" style="display:none;" />
-        </div>
-        <button class="btn btn-blue" type="submit">እንደ አሽከርካሪ ይመዝገቡ</button>
-      </form>
-    </section>
-
-    <section id="panel-admin" class="card">
-      <h2>የአስተዳደር ክፍል — የይለፍ ቃል ያስገቡ</h2>
-      <div id="admin-status" class="status-banner" role="status"></div>
-      <form id="adminLoginForm" class="assign-row" style="margin-bottom: 14px;">
-        <input id="adminPassword" type="password" required placeholder="የአስተዳደር የይለፍ ቃል (Password)" />
-        <button class="btn btn-blue btn-sm" type="submit">ግባ</button>
-      </form>
-
-      <div id="adminPanel" style="display:none;">
-        <h3>የተሳፋሪ የጉዞ ጥያቄዎች</h3>
-        <div id="rides-list"></div>
-
-        <h3>የተመዘገቡ አሽከርካሪዎች</h3>
-        <div id="driversList"></div>
-      </div>
-    </section>
-
-    <div class="footer">
-      © 2026 Guzo Plus (ጉዞ ፕላስ) — https://guzo-plus-05wo.onrender.com/
     </div>
-  </div>
-
-  <script>
-    let driversCache = [];
-    let compressedPhotoData = "";
-    let adminUnlocked = false;
-
-    function switchTab(targetId) {
-      document.querySelectorAll(".tab-btn").forEach((btn) => {
-        btn.classList.toggle("active", btn.dataset.target === targetId);
-      });
-      document.querySelectorAll(".card").forEach((panel) => {
-        panel.classList.toggle("active-panel", panel.id === targetId);
-      });
-    }
-
-    document.querySelectorAll(".tab-btn").forEach((btn) => {
-      btn.addEventListener("click", () => switchTab(btn.dataset.target));
-    });
-
-    function setBanner(id, message, isError = false) {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.textContent = message;
-      el.className = "status-banner show " + (isError ? "status-error" : "status-success");
-    }
-
-    const photoInput = document.getElementById("driverPhoto");
-    const photoPreview = document.getElementById("photoPreview");
-
-    if (photoInput) {
-      photoInput.addEventListener("change", (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (!file) {
-          compressedPhotoData = "";
-          if (photoPreview) {
-            photoPreview.style.display = "none";
-            photoPreview.removeAttribute("src");
+    <footer>
+        <p>&copy; 2026 ሰላም ክሊኒክ (Selam Clinic) — መብቱ በህግ የተጠበቀ ነው</p>
+    </footer>
+    <script type="text/javascript">
+      (function(d, t) {
+          var v = d.createElement(t), s = d.getElementsByTagName(t)[0];
+          v.onload = function() {
+            window.voiceflow.chat.load({
+              verify: { projectID: '697c8d3e70712b1feb5d542a' },
+              url: 'https://general-runtime.voiceflow.com',
+              versionID: 'production'
+            });
           }
-          return;
-        }
-        const reader = new FileReader();
-        reader.onload = (ev) => {
-          const img = new Image();
-          img.onload = () => {
-            const canvas = document.createElement("canvas");
-            const maxW = 500;
-            const scale = img.width > maxW ? maxW / img.width : 1;
-            canvas.width = Math.round(img.width * scale);
-            canvas.height = Math.round(img.height * scale);
-            const ctx = canvas.getContext("2d");
-            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            compressedPhotoData = canvas.toDataURL("image/jpeg", 0.72);
-            if (photoPreview) {
-              photoPreview.src = compressedPhotoData;
-              photoPreview.style.display = "block";
-            }
-          };
-          img.src = ev.target.result;
-        };
-        reader.readAsDataURL(file);
-      });
-    }
-
-    document.getElementById("rideForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const payload = {
-        fullName: document.getElementById("rideName").value.trim(),
-        phone: document.getElementById("ridePhone").value.trim(),
-        pickup: document.getElementById("ridePickup").value.trim(),
-        dropoff: document.getElementById("rideDropoff").value.trim()
-      };
-      try {
-        const res = await fetch("/api/rides", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.message || "የጉዞ ጥያቄ ማስገባት አልተቻለም።");
-        setBanner("rideBanner", data.message || "የጉዞ ጥያቄዎ በስኬት ተልኳል።", false);
-        e.target.reset();
-        if (adminUnlocked) await renderRidesWithDrivers();
-      } catch (err) {
-        setBanner("rideBanner", err.message || "ስህተት ተፈጥሯል።", true);
-      }
-    });
-
-    document.getElementById("driverForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      if (!compressedPhotoData) {
-        setBanner("driverBanner", "እባክዎ የመንጃ ፈቃድ ወይም የአሽከርካሪ ፎቶ ይምረጡ።", true);
-        return;
-      }
-      const payload = {
-        driverName: document.getElementById("driverName").value.trim(),
-        driverPhone: document.getElementById("driverPhone").value.trim(),
-        vehicleType: document.getElementById("vehicleType").value,
-        plateNumber: document.getElementById("plateNumber").value.trim(),
-        licenseNumber: document.getElementById("licenseNumber").value.trim(),
-        driverPhoto: compressedPhotoData
-      };
-      try {
-        const res = await fetch("/api/drivers", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.message || "ምዝገባ አልተሳካም።");
-        setBanner("driverBanner", data.message || "እንደ አሽከርካሪ በስኬት ተመዝግበዋል።", false);
-        e.target.reset();
-        compressedPhotoData = "";
-        if (photoPreview) {
-          photoPreview.style.display = "none";
-          photoPreview.removeAttribute("src");
-        }
-        if (adminUnlocked) await renderRidesWithDrivers();
-      } catch (err) {
-        setBanner("driverBanner", err.message || "ስህተት ተፈጥሯል።", true);
-      }
-    });
-
-    document.getElementById("adminLoginForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const password = document.getElementById("adminPassword").value;
-      try {
-        const res = await fetch("/api/admin/login", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ password })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.message || "የይለፍ ቃል የተሳሳተ ነው።");
-        adminUnlocked = true;
-        document.getElementById("adminPanel").style.display = "block";
-        setBanner("admin-status", data.message || "በስኬት ገብተዋል።", false);
-        await renderRidesWithDrivers();
-      } catch (err) {
-        setBanner("admin-status", err.message || "መግባት አልተቻለም።", true);
-      }
-    });
-
-    async function loadDrivers() {
-      const res = await fetch("/api/drivers");
-      if (!res.ok) throw new Error("የአሽከርካሪዎችን ዝርዝር ማምጣት አልተቻለም።");
-      const data = await res.json();
-      driversCache = Array.isArray(data) ? data : (data.drivers || []);
-    }
-
-    function buildDriverOptions(selectedDriverId) {
-      if (!driversCache.length) {
-        return '<option value="">የተመዘገበ ሾፌር የለም</option>';
-      }
-      const placeholder = '<option value="">-- ሾፌር ይምረጡ --</option>';
-      const options = driversCache.map((d) => {
-        const id = d.id || d._id;
-        const name = d.fullName || d.driverName || "ስም የለም";
-        const license = d.licenseNumber ? `ፈቃድ፡ ${d.licenseNumber}` : "";
-        const plate = d.plateNumber || "";
-        const label = [name, license, plate].filter(Boolean).join(" • ");
-        const selected = String(id) === String(selectedDriverId) ? "selected" : "";
-        return `<option value="${id}" ${selected}>${label}</option>`;
-      });
-      return placeholder + options.join("");
-    }
-
-    async function assignDriver(rideId, selectEl, btnEl) {
-      const driverId = selectEl.value;
-      if (!driverId) {
-        setBanner("admin-status", "እባክዎ መጀመሪያ አሽከርካሪ ይምረጡ።", true);
-        return;
-      }
-      const origText = btnEl.textContent;
-      btnEl.disabled = true;
-      btnEl.textContent = "እየተመደበ ነው...";
-      try {
-        const res = await fetch(`/api/rides/${encodeURIComponent(rideId)}/assign-driver`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ driverId })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.message || "ሾፌር መመደብ አልተሳካም።");
-        setBanner("admin-status", data.message || "አሽከርካሪው በስኬት ተመድቧል።", false);
-        await renderRidesWithDrivers();
-      } catch (err) {
-        setBanner("admin-status", err.message || "ስህተት ተፈጥሯል።", true);
-      } finally {
-        btnEl.disabled = false;
-        btnEl.textContent = origText;
-      }
-    }
-
-    function renderDriversList() {
-      const listEl = document.getElementById("driversList");
-      if (!listEl) return;
-      if (!driversCache.length) {
-        listEl.innerHTML = '<p class="muted">ምንም የተመዘገበ አሽከርካሪ የለም።</p>';
-        return;
-      }
-      listEl.innerHTML = driversCache.map((d) => {
-        const name = d.fullName || d.driverName || "አሽከርካሪ";
-        const phone = d.phone || d.driverPhone || "";
-        const vehicle = d.vehicleType || "";
-        const plate = d.plateNumber || "";
-        const license = d.licenseNumber || "አልተገለጸም";
-        const photoHtml = d.driverPhoto
-          ? `<img src="${d.driverPhoto}" alt="${name}" class="driver-thumb" />`
-          : "";
-        return `
-          <div class="item-box">
-            <div><strong>${name}</strong> ${phone ? `(${phone})` : ""}</div>
-            <div>መኪና፦ ${vehicle} • ሰሌዳ፦ ${plate}</div>
-            <div>መንጃ ፈቃድ ቁጥር፦ <strong>${license}</strong></div>
-            ${photoHtml}
-          </div>
-        `;
-      }).join("");
-    }
-
-    async function renderRidesWithDrivers() {
-      const container = document.getElementById("rides-list");
-      if (!container) return;
-
-      await loadDrivers();
-      renderDriversList();
-
-      const res = await fetch("/api/rides");
-      if (!res.ok) {
-        setBanner("admin-status", "የጉዞ ጥያቄዎችን ማምጣት አልተቻለም።", true);
-        return;
-      }
-      const data = await res.json();
-      const rides = Array.isArray(data) ? data : (data.rides || []);
-
-      if (!rides.length) {
-        container.innerHTML = '<p class="muted">ምንም የጉዞ ጥያቄ አልተገኘም።</p>';
-        return;
-      }
-
-      container.innerHTML = "";
-      rides.forEach((ride) => {
-        const rideId = ride.id || ride._id;
-        const passenger = ride.fullName || ride.name || "ተሳፋሪ";
-        const phone = ride.phone || "";
-        const pickup = ride.pickup || "";
-        const dropoff = ride.dropoff || "";
-        const assignedName = ride.assignedDriverName || "አልተመደበም";
-        const assignedLicense = ride.assignedLicenseNumber ? ` (ፈቃድ፡ ${ride.assignedLicenseNumber})` : "";
-
-        const card = document.createElement("div");
-        card.className = "item-box";
-        card.innerHTML = `
-          <div><strong>${passenger}</strong> ${phone ? `(${phone})` : ""}</div>
-          <div>መነሻ፦ ${pickup} → መድረሻ፦ ${dropoff}</div>
-          <div>የተመደበ ሾፌር፦ <strong>${assignedName}</strong>${assignedLicense}</div>
-          <div class="assign-row">
-            <select class="driver-select">
-              ${buildDriverOptions(ride.driverId)}
-            </select>
-            <button type="button" class="btn btn-sm assign-btn">መድብ</button>
-          </div>
-        `;
-
-        const selectEl = card.querySelector(".driver-select");
-        const btnEl = card.querySelector(".assign-btn");
-        btnEl.addEventListener("click", () => assignDriver(rideId, selectEl, btnEl));
-        container.appendChild(card);
-      });
-    }
-
-    if ("serviceWorker" in navigator) {https://docs.pwabuilder.com/#/home/sw-intro?id=registration
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("/sw.js").catch(() => {});
-      });
-    }
-  </script>
+          v.src = "https://cdn.voiceflow.com/widget/bundle.mjs"; v.type = "text/javascript"; s.parentNode.insertBefore(v, s);
+      })(document, 'script');
+    </script>
 </body>
 </html>
