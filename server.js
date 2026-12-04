@@ -569,6 +569,50 @@ function registerBotHandlers(bot) {
         { $set: { status: 'completed' } },
         { new: true }
       );
+const bot = BOT_TOKEN ? new Telegraf(BOT_TOKEN) : null;
+
+async function notifyTelegram(chatId, text, extra = {}) {
+  if (!bot || !chatId) return;
+  try {
+    await bot.telegram.sendMessage(chatId, text, {
+      parse_mode: 'Markdown',
+      ...extra
+    });
+  } catch (err) {
+    console.error(`⚠️ Telegram notify error (${chatId}):`, err.message);
+  }
+}
+
+// 1. በ POST /api/rides ውስጥ ride ከተፈጠረ በኋላ ይህን ያክሉ፡-
+const availableDrivers = await BotDriver.find({ isAvailable: true });
+const rideMsg =
+  '🌐 *አዲስ የድረ-ገጽ የጉዞ ጥያቄ ደርሷል!*\n\n' +
+  `🧍 ተሳፋሪ፡ *${ride.fullName}*\n` +
+  `📞 ስልክ፡ *${ride.phone}*\n` +
+  `📍 መነሻ፡ *${ride.pickup}*\n` +
+  `🏁 መድረሻ፡ *${ride.dropoff}*`;
+
+if (ADMIN_CHAT_ID) {
+  await notifyTelegram(ADMIN_CHAT_ID, rideMsg);
+}
+for (const drv of availableDrivers) {
+  await notifyTelegram(drv.telegramId, rideMsg);
+}
+
+// 2. በ POST /api/rides/:id/assign ውስጥ ride ከተዘመነ በኋላ ይህን ያክሉ፡-
+const assignMsg =
+  '✅ *የአሽከርካሪ ምደባ ተከናውኗል (Guzo Plus)*\n\n' +
+  `🧍 ተሳፋሪ፡ *${ride.fullName}* (${ride.phone})\n` +
+  `📍 መነሻ፡ *${ride.pickup}* → 🏁 መድረሻ፡ *${ride.dropoff}*\n` +
+  `👤 የተመደበ ሹፌር፡ *${driver.fullName}*\n` +
+  `🚘 ታርጋ፡ *${driver.plateNumber}* | 🪪 መንጃ ፈቃድ፡ *${driver.licenseNumber || 'አልተገለጸም'}*`;
+
+if (ADMIN_CHAT_ID) {
+  await notifyTelegram(ADMIN_CHAT_ID, assignMsg);
+}
+if (driver.telegramId) {
+  await notifyTelegram(driver.telegramId, assignMsg);
+}
 
       if (!updatedTrip) {
         await ctx.answerCbQuery('⚠️ ይህ ጉዞ አልተገኘም ወይም ተጠናቋል።', { show_alert: true });
