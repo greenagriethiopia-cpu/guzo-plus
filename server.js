@@ -10,6 +10,38 @@ const PORT = process.env.PORT || 10000;
 const MONGO_URI = process.env.MONGO_URI || process.env.MONGODB_URI || '';
 const BOT_TOKEN = process.env.BOT_TOKEN || process.env.TELEGRAM_BOT_TOKEN || '';
 const ADMIN_CHAT_ID = process.env.ADMIN_CHAT_ID || process.env.TELEGRAM_CHAT_ID || '';
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
+
+function requireAdminAuth(req, res, next) {
+  if (!ADMIN_PASSWORD) {
+    return next();
+  }
+  const providedPassword =
+    req.headers['x-admin-password'] ||
+    req.body?.adminPassword ||
+    req.query?.adminPassword ||
+    '';
+
+  if (providedPassword !== ADMIN_PASSWORD) {
+    return res.status(401).json({ message: 'የአስተዳደር ፓስወርድ የተሳሳተ ነው ወይም አልገባም' });
+  }
+  return next();
+}
+
+app.post('/api/admin/login', (req, res) => {
+  const { password } = req.body || {};
+  if (!ADMIN_PASSWORD) {
+    return res.json({ ok: true, message: 'ADMIN_PASSWORD አልተዋቀረም' });
+  }
+  if (!password || password !== ADMIN_PASSWORD) {
+    return res.status(401).json({ ok: false, message: 'የአስተዳደር ፓስወርድ የተሳሳተ ነው' });
+  }
+  return res.json({ ok: true, message: 'በተሳካ ሁኔታ ገብተዋል' });
+});
+
+// የነባሩን GET /api/rides እና GET /api/drivers መስኮች በ requireAdminAuth ይጠብቁ፡-
+// app.get('/api/rides', requireAdminAuth, async (req, res) => { ... })
+// app.get('/api/drivers', requireAdminAuth, async (req, res) => { ... })
 
 app.use(cors());
 app.use(express.json());
