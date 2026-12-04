@@ -3,7 +3,7 @@ const mongoose = require("mongoose");
 const cors = require("cors");
 const path = require("path");
 const fs = require("fs");
-
+const { startBot } = require("./bot");
 const app = express();
 const PORT = process.env.PORT || 10000;
 
