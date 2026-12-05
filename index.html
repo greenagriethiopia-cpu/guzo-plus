@@ -43,14 +43,25 @@
       margin: 0 auto;
     }
 
-    .header-card {
+    .header-card, .card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 16px;
-      padding: 24px 20px;
-      text-align: center;
+      padding: 20px;
       margin-bottom: 14px;
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    }
+
+    .header-card {
+      text-align: center;
+    }
+
+    .promo-img {
+      width: 100%;
+      height: auto;
+      border-radius: 12px;
+      display: block;
+      margin-bottom: 14px;
     }
 
     .badge {
@@ -61,13 +72,13 @@
       font-size: 0.9rem;
       padding: 6px 14px;
       border-radius: 999px;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
 
     .header-card h1 {
-      font-size: 1.65rem;
+      font-size: 1.55rem;
       font-weight: 800;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
     }
 
     .header-card p {
@@ -78,20 +89,20 @@
     .tabs {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
+      gap: 8px;
       margin-bottom: 14px;
     }
 
     .tab-btn {
+      padding: 12px 8px;
+      border: 1px solid var(--border);
       background: var(--card);
       color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px 10px;
-      font-size: 0.95rem;
       font-weight: 700;
+      font-size: 0.95rem;
+      border-radius: 12px;
       cursor: pointer;
-      transition: all 0.15s ease;
+      transition: all 0.2s;
     }
 
     .tab-btn.active {
@@ -100,28 +111,23 @@
       border-color: var(--primary);
     }
 
-    .panel {
+    .section {
       display: none;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 20px;
-      margin-bottom: 16px;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
     }
 
-    .panel.active {
+    .section.active {
       display: block;
     }
 
-    .panel h2 {
-      font-size: 1.35rem;
+    .card h2 {
+      font-size: 1.25rem;
+      font-weight: 800;
       margin-bottom: 4px;
     }
 
-    .panel .subtitle {
+    .sub-title {
       color: var(--muted);
-      font-size: 0.95rem;
+      font-size: 0.9rem;
       margin-bottom: 16px;
     }
 
@@ -138,11 +144,11 @@
 
     input, select {
       width: 100%;
-      padding: 11px 13px;
+      padding: 12px;
       border: 1px solid var(--border);
       border-radius: 10px;
-      font-size: 1rem;
-      background: #ffffff;
+      font-size: 0.95rem;
+      background: #fff;
       color: var(--text);
     }
 
@@ -151,488 +157,181 @@
       border-color: var(--primary);
     }
 
-    .btn {
-      width: 100%;
-      background: var(--primary);
-      color: #ffffff;
-      border: none;
-      border-radius: 11px;
-      padding: 12px 16px;
-      font-size: 1rem;
+    .share-box {
+      background: var(--primary-soft);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
       font-weight: 700;
       cursor: pointer;
     }
 
-    .btn:hover {
+    .checkbox-row input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      accent-color: var(--primary);
+    }
+
+    .fare-summary {
+      margin-top: 10px;
+      padding: 10px 12px;
+      background: #ffffff;
+      border-radius: 8px;
+      font-weight: 800;
+      color: var(--primary-dark);
+      font-size: 0.95rem;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 14px;
+      background: var(--primary);
+      color: #ffffff;
+      border: none;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .btn-primary:hover {
       background: var(--primary-dark);
     }
 
-    .btn-secondary {
-      background: var(--primary-soft);
-      color: var(--primary-dark);
-      border: 1px solid var(--border);
-      width: auto;
-      padding: 8px 12px;
-      font-size: 0.88rem;
-      border-radius: 9px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .btn-sm {
-      background: var(--primary);
-      color: #ffffff;
-      border: none;
-      padding: 7px 11px;
-      font-size: 0.85rem;
-      border-radius: 8px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .alert {
+    .status-msg {
       margin-top: 12px;
-      padding: 11px 14px;
+      padding: 12px;
       border-radius: 10px;
+      font-weight: 700;
       font-size: 0.92rem;
-      font-weight: 600;
       display: none;
     }
 
-    .alert.show {
+    .status-msg.success {
       display: block;
-    }
-
-    .alert.success {
       background: var(--success-soft);
       color: var(--success);
     }
 
-    .alert.error {
+    .status-msg.error {
+      display: block;
       background: var(--danger-soft);
       color: var(--danger);
     }
 
-    .section-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      margin: 18px 0 10px;
-    }
-
-    .section-top h3 {
-      font-size: 1.05rem;
-    }
-
-    .list-item {
+    .ride-item {
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 12px 14px;
+      padding: 12px;
       margin-bottom: 10px;
       background: #fafcfb;
     }
 
-    .list-item-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 6px;
-      flex-wrap: wrap;
+    .ride-item p {
+      font-size: 0.9rem;
+      margin-bottom: 4px;
     }
 
-    .status-pill {
-      font-size: 0.8rem;
+    .btn-small {
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: none;
       font-weight: 700;
-      padding: 3px 9px;
-      border-radius: 999px;
-      background: var(--warn-soft);
-      color: var(--warn);
+      cursor: pointer;
+      margin-top: 6px;
+      margin-right: 6px;
     }
 
-    .status-pill.assigned,
-    .status-pill.accepted,
-    .status-pill.completed {
-      background: var(--success-soft);
-      color: var(--success);
+    .btn-approve {
+      background: var(--primary);
+      color: #fff;
     }
 
-    .assign-row {
-      display: flex;
-      gap: 8px;
-      margin-top: 10px;
-      flex-wrap: wrap;
-    }
-
-    .assign-row select {
-      flex: 1;
-      min-width: 180px;
-      padding: 8px 10px;
-      font-size: 0.9rem;
-    }
-
-    .muted-note {
-      color: var(--muted);
-      font-size: 0.9rem;
+    .btn-logout {
+      background: var(--danger-soft);
+      color: var(--danger);
     }
   </style>
 </head>
 <body>
   <div class="container">
+    <!-- የላይኛው ፖስተር እና መግቢያ -->
     <div class="header-card">
-<div class="header-card">
-  <img src="guzo-poster.jpg" alt="ጉዞ ፕላስ • Guzo Plus - ባጃጅ • የግል መኪና • ሚኒባስ" style="width: 100%; height: auto; border-radius: 12px; display: block;">
-</div>
-
-  <div class="badge">ጉዞ ፕላስ • Guzo Plus</div>
+      <img
+        src="1796455919781.jpg"
+        alt="ጉዞ ፕላስ • Guzo Plus - ባጃጅ • የግል መኪና • ሚኒባስ"
+        class="promo-img"
+      />
+      <div class="badge">ጉዞ ፕላስ • Guzo Plus</div>
       <h1>የተሳፋሪ እና የአሽከርካሪ አገልግሎት</h1>
       <p>ፈጣን የጉዞ ጥያቄ፣ የአሽከርካሪ ምደባ እና የተሳለጠ የጉዞ መረዳጃ</p>
     </div>
 
+    <!-- መቀያየሪያ ቁልፎች -->
     <div class="tabs">
-      <button class="tab-btn active" data-tab="passenger" onclick="switchTab('passenger')">ተሳፋሪ (ጉዞ)</button>
-      <button class="tab-btn" data-tab="driver" onclick="switchTab('driver')">አሽከርካሪ</button>
-      <button class="tab-btn" data-tab="admin" onclick="switchTab('admin')">አስተዳደር</button>
+      <button class="tab-btn active" onclick="switchTab('passenger', this)">ተሳፋሪ (ጉዞ)</button>
+      <button class="tab-btn" onclick="switchTab('driver', this)">አሽከርካሪ</button>
+      <button class="tab-btn" onclick="switchTab('admin', this)">አስተዳደር</button>
     </div>
 
-    <!-- 1. ተሳፋሪ ጉዞ መጠይቅ -->
-    <section id="panel-passenger" class="panel active">
-      <h2>የተሳፋሪ የጉዞ ጥያቄ</h2>
-      <p class="subtitle">(Passenger Ride Request)</p>
+    <!-- 1. የተሳፋሪ ጉዞ መጠየቂያ -->
+    <div id="passengerSection" class="section active">
+      <div class="card">
+        <h2>የተሳፋሪ የጉዞ ጥያቄ</h2>
+        <p class="sub-title">Passenger Ride Request &amp; Share Calculator</p>
 
-      <form id="rideForm">
-        <div class="form-group">
-          <label for="passengerName">የተሳፋሪ ሙሉ ስም</label>
-          <input id="passengerName" type="text" placeholder="ለምሳሌ፡ አበበ ከበደ" required />
-        </div>
+        <form id="rideForm">
+          <div class="form-group">
+            <label for="passengerName">የተሳፋሪ ሙሉ ስም</label>
+            <input type="text" id="passengerName" placeholder="ለምሳሌ፡ አበበ ከበደ" required />
+          </div>
 
-        <div class="form-group">
-          <label for="passengerPhone">የተሳፋሪ ስልክ ቁጥር</label>
-          <input id="passengerPhone" type="tel" placeholder="09..." required />
-        </div>
+          <div class="form-group">
+            <label for="passengerPhone">የተሳፋሪ ስልክ ቁጥር</label>
+            <input type="tel" id="passengerPhone" placeholder="09..." required />
+          </div>
 
-        <div class="form-group">
-          <label for="pickupLocation">መነሻ ቦታ (Pickup)</label>
-          <input id="pickupLocation" type="text" placeholder="ለምሳሌ፡ ቦሌ" required />
-        </div>
+          <div class="form-group">
+            <label for="pickupLocation">መነሻ ቦታ (Pickup)</label>
+            <input type="text" id="pickupLocation" placeholder="ለምሳሌ፡ ጎተራ / መገናኛ" required />
+          </div>
 
-        <div class="form-group">
-          <label for="dropoffLocation">መድረሻ ቦታ (Drop-off)</label>
-          <input id="dropoffLocation" type="text" placeholder="ለምሳሌ፡ ፒያሳ" required />
-        </div>
+          <div class="form-group">
+            <label for="dropoffLocation">መድረሻ ቦታ (Destination)</label>
+            <input type="text" id="dropoffLocation" placeholder="ለምሳሌ፡ ቦሌ / ፒያሳ" required />
+          </div>
 
-        <button class="btn" type="submit">የጉዞ ጥያቄ ላክ</button>
-      </form>
+          <div class="form-group">
+            <label for="vehicleType">የተሽከርካሪ አይነት</label>
+            <select id="vehicleType" onchange="calculateTripFare()">
+              <option value="bajaj">ባጃጅ (መነሻ ዋጋ፡ 60 ብር)</option>
+              <option value="car">የግል መኪና (መነሻ ዋጋ፡ 120 ብር)</option>
+              <option value="minibus">ሚኒባስ (መነሻ ዋጋ፡ 90 ብር)</option>
+            </select>
+          </div>
 
-      <div id="rideAlert" class="alert"></div>
-    </section>
+          <div class="form-group">
+            <label for="distanceKm">ግምታዊ ርቀት (በኪሎሜትር)</label>
+            <input
+              type="number"
+              id="distanceKm"
+              value="5"
+              min="1"
+              max="100"
+              step="0.5"
+              oninput="calculateTripFare()"
+              required
+            />
+          </div>
 
-    <!-- 2. አሽከርካሪ ምዝገባ እና ዝርዝር -->
-    <section id="panel-driver" class="panel">
-      <h2>የአሽከርካሪ ምዝገባ</h2>
-      <p class="subtitle">(Driver Registration)</p>
-
-      <form id="driverForm">
-        <div class="form-group">
-          <label for="driverFullName">የአሽከርካሪ ሙሉ ስም</label>
-          <input id="driverFullName" type="text" placeholder="ለምሳሌ፡ ከበደ ታደሰ" required />
-        </div>
-
-        <div class="form-group">
-          <label for="driverPhone">ስልክ ቁጥር</label>
-          <input id="driverPhone" type="tel" placeholder="09..." required />
-        </div>
-
-        <div class="form-group">
-          <label for="driverVehicleType">የተሽከርካሪ አይነት</label>
-          <select id="driverVehicleType">
-            <option value="ባጃጅ">ባጃጅ</option>
-            <option value="ሲዳን">ሲዳን</option>
-            <option value="ሚኒባስ">ሚኒባስ</option>
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label for="driverPlateNumber">የመኪና ታርጋ ቁጥር</label>
-          <input id="driverPlateNumber" type="text" placeholder="ለምሳሌ፡ ET 12345" required />
-        </div>
-
-        <div class="form-group">
-          <label for="driverLicenseNumber">የሾፌር መንጃ ፈቃድ ቁጥር</label>
-          <input id="driverLicenseNumber" type="text" placeholder="የመንጃ ፈቃድ ቁጥር ያስገቡ" required />
-        </div>
-
-        <button class="btn" type="submit">እንደ አሽከርካሪ ተመዝገብ</button>
-      </form>
-
-      <div id="driverAlert" class="alert"></div>
-
-      <div class="section-top">
-        <h3>የተመዘገቡ አሽከርካሪዎች</h3>
-        <button class="btn-secondary" type="button" onclick="loadDrivers()">አድስ</button>
-      </div>
-      <div id="driverList"><p class="muted-note">በመጫን ላይ...</p></div>
-    </section>
-
-    <!-- 3. አስተዳደር (Admin) -->
-    <section id="panel-admin" class="panel">
-      <h2>የአስተዳደር መቆጣጠሪያ</h2>
-      <p class="subtitle">የጉዞ ጥያቄዎችን ይመልከቱ እና አሽከርካሪ ይመድቡ</p>
-
-      <div id="adminAuthBox" style="margin-bottom: 16px;">
-        <label for="adminPasswordInput">የአስተዳደር ፓስወርድ (ADMIN_PASSWORD ከተዋቀረ)</label>
-        <div class="assign-row">
-          <input id="adminPasswordInput" type="password" placeholder="ፓስወርድ ካለ ያስገቡ" />
-          <button class="btn-sm" type="button" onclick="loginAdmin()">ግባ / አረጋግጥ</button>
-        </div>
-        <div id="adminAlert" class="alert"></div>
-      </div>
-
-      <div class="section-top">
-        <h3>የጉዞ ጥያቄዎች</h3>
-        <button class="btn-secondary" type="button" onclick="loadAdminData()">ዝርዝር አድስ</button>
-      </div>
-      <div id="adminRidesList"><p class="muted-note">በመጫን ላይ...</p></div>
-    </section>
-  </div>
-
-  <script>
-    const API_BASE =
-      window.location.hostname.endsWith('onrender.com')
-        ? ''
-        : 'https://05wo.onrender.com';
-
-    let cachedDrivers = [];
-    let adminPassword = '';
-
-    function apiFetch(endpoint, options = {}) {
-      return fetch(`${API_BASE}${endpoint}`, options);
-    }
-
-    function showAlert(elId, message, type = 'success') {
-      const el = document.getElementById(elId);
-      el.textContent = message;
-      el.className = `alert show ${type}`;
-    }
-
-    function switchTab(tabName) {
-      document.querySelectorAll('.tab-btn').forEach((btn) => {
-        btn.classList.toggle('active', btn.dataset.tab === tabName);
-      });
-      document.querySelectorAll('.panel').forEach((panel) => {
-        panel.classList.remove('active');
-      });
-      document.getElementById(`panel-${tabName}`).classList.add('active');
-
-      if (tabName === 'driver') {
-        loadDrivers();
-      } else if (tabName === 'admin') {
-        loadAdminData();
-      }
-    }
-
-    document.getElementById('rideForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const payload = {
-        fullName: document.getElementById('passengerName').value.trim(),
-        phone: document.getElementById('passengerPhone').value.trim(),
-        pickup: document.getElementById('pickupLocation').value.trim(),
-        dropoff: document.getElementById('dropoffLocation').value.trim()
-      };
-
-      try {
-        const res = await apiFetch('/api/rides', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          showAlert('rideAlert', data.message || 'መላክ አልተቻለም', 'error');
-          return;
-        }
-        showAlert('rideAlert', data.message || 'የጉዞ ጥያቄዎ ተልኳል!', 'success');
-        e.target.reset();
-      } catch (err) {
-        showAlert('rideAlert', 'የኔትወርክ ወይም የሰርቨር ስህተት ተፈጥሯል', 'error');
-      }
-    });
-
-    document.getElementById('driverForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const payload = {
-        fullName: document.getElementById('driverFullName').value.trim(),
-        phone: document.getElementById('driverPhone').value.trim(),
-        vehicleType: document.getElementById('driverVehicleType').value,
-        plateNumber: document.getElementById('driverPlateNumber').value.trim(),
-        licenseNumber: document.getElementById('driverLicenseNumber').value.trim()
-      };
-
-      try {
-        const res = await apiFetch('/api/drivers', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          showAlert('driverAlert', data.message || 'ምዝገባ አልተሳካም', 'error');
-          return;
-        }
-        showAlert('driverAlert', data.message || 'አሽከርካሪ ተመዝግቧል!', 'success');
-        e.target.reset();
-        loadDrivers();
-      } catch (err) {
-        showAlert('driverAlert', 'የኔትወርክ ወይም የሰርቨር ስህተት ተፈጥሯል', 'error');
-      }
-    });
-
-    async function loginAdmin() {
-      const pw = document.getElementById('adminPasswordInput').value;
-      try {
-        const res = await apiFetch('/api/admin/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ password: pw })
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          showAlert('adminAlert', data.message || 'ፓስወርድ የተሳሳተ ነው', 'error');
-          return;
-        }
-        adminPassword = pw;
-        showAlert('adminAlert', data.message || 'ገብተዋል', 'success');
-        loadAdminData();
-      } catch (err) {
-        showAlert('adminAlert', 'ማረጋገጥ አልተቻለም', 'error');
-      }
-    }
-
-    async function loadDrivers() {
-      const listEl = document.getElementById('driverList');
-      try {
-        const res = await apiFetch('/api/drivers');
-        const data = await res.json();
-        cachedDrivers = Array.isArray(data.drivers) ? data.drivers : [];
-
-        if (!cachedDrivers.length) {
-          listEl.innerHTML = '<p class="muted-note">እስካሁን የተመዘገበ አሽከርካሪ የለም።</p>';
-          return;
-        }
-
-        listEl.innerHTML = cachedDrivers
-          .map(
-            (d) => `
-            <div class="list-item">
-              <div class="list-item-header">
-                <strong>${d.fullName}</strong>
-                <span class="status-pill assigned">${d.vehicleType || 'ባጃጅ'}</span>
-              </div>
-              <p class="muted-note">ስልክ፡ ${d.phone} | ታርጋ፡ ${d.plateNumber} | መንጃ ፈቃድ፡ ${d.licenseNumber || 'አልተገለጸም'}</p>
-            </div>
-          `
-          )
-          .join('');
-      } catch (err) {
-        listEl.innerHTML = '<p class="muted-note">የአሽከርካሪዎችን ዝርዝር ማምጣት አልተቻለም።</p>';
-      }
-    }
-
-    async function loadAdminData() {
-      const ridesEl = document.getElementById('adminRidesList');
-      try {
-        const [driversRes, ridesRes] = await Promise.all([
-          apiFetch('/api/drivers'),
-          apiFetch('/api/rides', {
-            headers: adminPassword ? { 'x-admin-password': adminPassword } : {}
-          })
-        ]);
-
-        const driversData = await driversRes.json();
-        cachedDrivers = Array.isArray(driversData.drivers) ? driversData.drivers : [];
-
-        const ridesData = await ridesRes.json();
-        if (!ridesRes.ok) {
-          ridesEl.innerHTML = `<p class="muted-note">${ridesData.message || 'መረጃ ማምጣት አልተቻለም'}</p>`;
-          return;
-        }
-
-        const rides = Array.isArray(ridesData.rides) ? ridesData.rides : [];
-        if (!rides.length) {
-          ridesEl.innerHTML = '<p class="muted-note">ምንም የጉዞ ጥያቄ አልተገኘም።</p>';
-          return;
-        }
-
-        const driverOptions = cachedDrivers
-          .map(
-            (d) =>
-              `<option value="${d._id}">${d.fullName} (${d.plateNumber} | ${d.licenseNumber || 'ፈቃድ የለም'})</option>`
-          )
-          .join('');
-
-        ridesEl.innerHTML = rides
-          .map(
-            (r) => `
-            <div class="list-item">
-              <div class="list-item-header">
-                <strong>${r.fullName} (${r.phone})</strong>
-                <span class="status-pill ${r.status || ''}">${r.status || 'pending'}</span>
-              </div>
-              <p class="muted-note">መነሻ፡ <strong>${r.pickup}</strong> → መድረሻ፡ <strong>${r.dropoff}</strong></p>
-              <p class="muted-note">የተመደበ ሹፌር፡ <strong>${r.assignedDriverName || 'አልተመደበም'}</strong> | መንጃ ፈቃድ/ታርጋ፡ <strong>${r.assignedLicenseNumber || '-'}</strong></p>
-              <div class="assign-row">
-                <select id="select-driver-${r._id}">
-                  <option value="">-- አሽከርካሪ ይምረጡ --</option>
-                  ${driverOptions}
-                </select>
-                <button class="btn-sm" type="button" onclick="assignDriver('${r._id}')">መድብ</button>
-              </div>
-            </div>
-          `
-          )
-          .join('');
-      } catch (err) {
-        ridesEl.innerHTML = '<p class="muted-note">የጉዞ ጥያቄዎችን ማምጣት አልተቻለም።</p>';
-      }
-    }
-
-    async function assignDriver(rideId) {
-      const selectEl = document.getElementById(`select-driver-${rideId}`);
-      const driverId = selectEl ? selectEl.value : '';
-      if (!driverId) {
-        showAlert('adminAlert', 'እባክዎ መጀመሪያ አሽከርካሪ ይምረጡ', 'error');
-        return;
-      }
-
-      try {
-        const res = await apiFetch(`/api/rides/${rideId}/assign`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(adminPassword ? { 'x-admin-password': adminPassword } : {})
-          },
-          body: JSON.stringify({ driverId })
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          showAlert('adminAlert', data.message || 'መመደብ አልተሳካም', 'error');
-          return;
-        }
-        showAlert('adminAlert', data.message || 'አሽከርካሪው ተመድቧል', 'success');
-        loadAdminData();
-      } catch (err) {
-        showAlert('adminAlert', 'ምደባውን ማከናወን አልተቻለም', 'error');
-      }
-    }
-
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js').catch(() => {});
-      });
-    }
-
-    loadDrivers();
-  </script>
-</body>
-</html>
+          <!-- ጉዞ ሼር ስሌት -->
+          <div class="share-box">
+            <label class="checkbox-row" for="isRideShare">
+              
