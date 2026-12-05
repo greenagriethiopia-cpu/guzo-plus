@@ -334,4 +334,300 @@
           <!-- ጉዞ ሼር ስሌት -->
           <div class="share-box">
             <label class="checkbox-row" for="isRideShare">
-              
+              <input type="checkbox" id="isRideShare" onchange="calculateTripFare()" />
+              <span>ጉዞ ሼር (Ride Share - ዋጋ መካፈል / 15% ቅናሽ)</span>
+            </label>
+
+            <div id="shareCountWrapper" style="display: none; margin-top: 10px;">
+              <label for="sharePassengers">የሼር ተሳፋሪዎች ብዛት</label>
+              <select id="sharePassengers" onchange="calculateTripFare()">
+                <option value="2">2 ተሳፋሪዎች</option>
+                <option value="3">3 ተሳፋሪዎች</option>
+                <option value="4">4 ተሳፋሪዎች</option>
+              </select>
+            </div>
+
+            <div id="fareDisplay" class="fare-summary"></div>
+          </div>
+
+          <button type="submit" class="btn-primary">ጉዞ ይዘዙ (Request Ride)</button>
+          <div id="rideStatus" class="status-msg"></div>
+        </form>
+      </div>
+    </div>
+
+    <!-- 2. የአሽከርካሪ ምዝገባ (ከመንጃ ፈቃድ ጋር) -->
+    <div id="driverSection" class="section">
+      <div class="card">
+        <h2>የአሽከርካሪ ምዝገባ</h2>
+        <p class="sub-title">Driver Registration</p>
+
+        <form id="driverForm">
+          <div class="form-group">
+            <label for="driverName">የአሽከርካሪ ሙሉ ስም</label>
+            <input type="text" id="driverName" placeholder="ሙሉ ስም ያስገቡ" required />
+          </div>
+
+          <div class="form-group">
+            <label for="driverPhone">ስልክ ቁጥር</label>
+            <input type="tel" id="driverPhone" placeholder="09..." required />
+          </div>
+
+          <div class="form-group">
+            <label for="driverLicense">የመንጃ ፈቃድ ቁጥር እና ደረጃ (Driver's License)</label>
+            <input
+              type="text"
+              id="driverLicense"
+              placeholder="ለምሳሌ፡ AA-123456 (ደረጃ 2 / 3)"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="driverVehicle">የተሽከርካሪ አይነት</label>
+            <select id="driverVehicle">
+              <option value="ባጃጅ">ባጃጅ</option>
+              <option value="የግል መኪና">የግል መኪና</option>
+              <option value="ሚኒባስ">ሚኒባስ</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="plateNumber">የሰሌዳ ቁጥር (Plate Number)</label>
+            <input type="text" id="plateNumber" placeholder="ለምሳሌ፡ AA 3-12345" required />
+          </div>
+
+          <button type="submit" class="btn-primary">እንደ አሽከርካሪ ይመዝገቡ</button>
+          <div id="driverStatus" class="status-msg"></div>
+        </form>
+      </div>
+    </div>
+
+    <!-- 3. የአስተዳደር ክፍል (በፓስወርድ የተጠበቀ) -->
+    <div id="adminSection" class="section">
+      <div id="adminLockBox" class="card">
+        <h2>የአስተዳደር መግቢያ (Admin)</h2>
+        <p class="sub-title">መረጃዎችን ለማየት የአስተዳደር ፓስወርድ ያስገቡ</p>
+
+        <div class="form-group">
+          <label for="adminPasswordInput">ፓስወርድ (Password)</label>
+          <input type="password" id="adminPasswordInput" placeholder="ፓስወርድ ያስገቡ" />
+        </div>
+
+        <button type="button" class="btn-primary" onclick="unlockAdmin()">ግባ (Unlock)</button>
+        <div id="adminAuthMsg" class="status-msg"></div>
+      </div>
+
+      <div id="adminDashboard" class="card" style="display: none;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <h2>የአስተዳደር ዳሽቦርድ</h2>
+          <button type="button" class="btn-small btn-logout" onclick="lockAdmin()">ውጣ (Lock)</button>
+        </div>
+        <p class="sub-title">የገቡ የጉዞ ጥያቄዎች እና የአሽከርካሪ ምዝገባዎች</p>
+        <button type="button" class="btn-small btn-approve" onclick="loadAdminData()" style="margin-bottom: 12px;">
+          መረጃ አድስ (Refresh)
+        </button>
+        <div id="adminList">መረጃ በመጫን ላይ...</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 1. የተስተካከለ መነሻ ዋጋ እና የኪሎሜትር ታሪፍ
+    const VEHICLE_RATES = {
+      bajaj: { label: "ባጃጅ", baseFare: 60, perKm: 20 },
+      car: { label: "የግል መኪና", baseFare: 120, perKm: 35 },
+      minibus: { label: "ሚኒባስ", baseFare: 90, perKm: 25 }
+    };
+
+    // የአስተዳደር ፓስወርድ (እዚህ ጋር የራስዎን ፓስወርድ መቀየር ይችላሉ)
+    const ADMIN_PASSWORD = "Guzo2026";
+
+    // 2. የጉዞ እና ጉዞ ሼር ስሌት
+    function calculateTripFare() {
+      const type = document.getElementById("vehicleType").value;
+      const distance = Math.max(1, parseFloat(document.getElementById("distanceKm").value) || 1);
+      const isShare = document.getElementById("isRideShare").checked;
+      const shareWrapper = document.getElementById("shareCountWrapper");
+      const fareDisplay = document.getElementById("fareDisplay");
+
+      shareWrapper.style.display = isShare ? "block" : "none";
+
+      const rate = VEHICLE_RATES[type] || VEHICLE_RATES.bajaj;
+      const standardTotal = Math.round(rate.baseFare + distance * rate.perKm);
+
+      if (!isShare) {
+        fareDisplay.textContent =
+          `መነሻ: ${rate.baseFare} ብር | ጠቅላላ ግምት (${rate.label}): ${standardTotal} ብር`;
+        return {
+          vehicleLabel: rate.label,
+          baseFare: rate.baseFare,
+          totalFare: standardTotal,
+          perPersonFare: standardTotal,
+          isShare: false,
+          passengers: 1
+        };
+      }
+
+      const passengers = parseInt(document.getElementById("sharePassengers").value, 10) || 2;
+      const discountedTotal = Math.round(standardTotal * 0.85); // 15% የሼር ቅናሽ
+      const perPersonFare = Math.max(rate.baseFare, Math.round(discountedTotal / passengers));
+
+      fareDisplay.textContent =
+        `ጉዞ ሼር (${passengers} ሰው): ለአንድ ሰው ${perPersonFare} ብር (ጠቅላላ ሼር ዋጋ: ${discountedTotal} ብር)`;
+
+      return {
+        vehicleLabel: rate.label,
+        baseFare: rate.baseFare,
+        totalFare: discountedTotal,
+        perPersonFare,
+        isShare: true,
+        passengers
+      };
+    }
+
+    // 3. ታብ (Tab) መቀያየሪያ
+    function switchTab(tab, btn) {
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".section").forEach((s) => s.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById(tab + "Section").classList.add("active");
+
+      if (tab === "admin" && sessionStorage.getItem("guzo_admin_unlocked") === "true") {
+        showAdminDashboard();
+      }
+    }
+
+    // 4. የተሳፋሪ ጥያቄ መላኪያ
+    document.getElementById("rideForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const statusEl = document.getElementById("rideStatus");
+      const fareInfo = calculateTripFare();
+
+      const payload = {
+        passengerName: document.getElementById("passengerName").value.trim(),
+        passengerPhone: document.getElementById("passengerPhone").value.trim(),
+        pickupLocation: document.getElementById("pickupLocation").value.trim(),
+        dropoffLocation: document.getElementById("dropoffLocation").value.trim(),
+        vehicleType: fareInfo.vehicleLabel,
+        distanceKm: parseFloat(document.getElementById("distanceKm").value) || 1,
+        isRideShare: fareInfo.isShare,
+        sharePassengers: fareInfo.passengers,
+        baseFare: fareInfo.baseFare,
+        estimatedFare: fareInfo.totalFare,
+        perPersonFare: fareInfo.perPersonFare
+      };
+
+      try {
+        const res = await fetch("/api/rides", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error("Request failed");
+        statusEl.className = "status-msg success";
+        statusEl.textContent =
+          `የጉዞ ጥያቄዎ ተልኳል! (${fareInfo.isShare ? "ጉዞ ሼር - ለአንድ ሰው " + fareInfo.perPersonFare + " ብር" : "ጠቅላላ " + fareInfo.totalFare + " ብር"})`;
+        e.target.reset();
+        calculateTripFare();
+      } catch (err) {
+        statusEl.className = "status-msg error";
+        statusEl.textContent = "ጥያቄውን መላክ አልተቻለም። እባክዎ ኢንተርኔትዎን አረጋግጠው እንደገና ይሞክሩ።";
+      }
+    });
+
+    // 5. የአሽከርካሪ ምዝገባ መላኪያ (ከመንጃ ፈቃድ ጋር)
+    document.getElementById("driverForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const statusEl = document.getElementById("driverStatus");
+
+      const payload = {
+        name: document.getElementById("driverName").value.trim(),
+        phone: document.getElementById("driverPhone").value.trim(),
+        licenseNumber: document.getElementById("driverLicense").value.trim(),
+        vehicleType: document.getElementById("driverVehicle").value,
+        plateNumber: document.getElementById("plateNumber").value.trim()
+      };
+
+      try {
+        const res = await fetch("/api/drivers", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error("Driver registration failed");
+        statusEl.className = "status-msg success";
+        statusEl.textContent = "የአሽከርካሪ ምዝገባዎ (ከመንጃ ፈቃድ መረጃ ጋር) በተሳካ ሁኔታ ተልኳል!";
+        e.target.reset();
+      } catch (err) {
+        statusEl.className = "status-msg error";
+        statusEl.textContent = "ምዝገባውን መላክ አልተቻለም። እባክዎ እንደገና ይሞክሩ።";
+      }
+    });
+
+    // 6. የአስተዳደር ፓስወርድ መቆለፊያ እና መረጃ ማሳያ
+    function unlockAdmin() {
+      const pass = document.getElementById("adminPasswordInput").value;
+      const msgEl = document.getElementById("adminAuthMsg");
+
+      if (pass === ADMIN_PASSWORD) {
+        sessionStorage.setItem("guzo_admin_unlocked", "true");
+        msgEl.className = "status-msg";
+        msgEl.textContent = "";
+        showAdminDashboard();
+      } else {
+        msgEl.className = "status-msg error";
+        msgEl.textContent = "የተሳሳተ ፓስወርድ ነው። እባክዎ ትክክለኛውን ፓስወርድ ያስገቡ።";
+      }
+    }
+
+    function lockAdmin() {
+      sessionStorage.removeItem("guzo_admin_unlocked");
+      document.getElementById("adminPasswordInput").value = "";
+      document.getElementById("adminDashboard").style.display = "none";
+      document.getElementById("adminLockBox").style.display = "block";
+    }
+
+    function showAdminDashboard() {
+      document.getElementById("adminLockBox").style.display = "none";
+      document.getElementById("adminDashboard").style.display = "block";
+      loadAdminData();
+    }
+
+    async function loadAdminData() {
+      const listEl = document.getElementById("adminList");
+      listEl.textContent = "መረጃ በመጫን ላይ...";
+      try {
+        const res = await fetch("/api/rides");
+        const rides = await res.json();
+        if (!Array.isArray(rides) || rides.length === 0) {
+          listEl.textContent = "እስካሁን የተመዘገበ የጉዞ ጥያቄ የለም።";
+          return;
+        }
+        listEl.innerHTML = rides
+          .map(
+            (r) => `
+            <div class="ride-item">
+              <p><strong>ተሳፋሪ፡</strong> ${r.passengerName || "-"} (${r.passengerPhone || "-"})</p>
+              <p><strong>መስመር፡</strong> ${r.pickupLocation || "-"} → ${r.dropoffLocation || "-"}</p>
+              <p><strong>ተሽከርካሪ፡</strong> ${r.vehicleType || "-"} | <strong>ዋጋ፡</strong> ${r.estimatedFare || "-"} ብር ${r.isRideShare ? "(ጉዞ ሼር)" : ""}</p>
+            </div>
+          `
+          )
+          .join("");
+      } catch (err) {
+        listEl.textContent = "መረጃውን ማምጣት አልተቻለም።";
+      }
+    }
+
+    // ገጹ ሲከፈት የመጀመሪያ ዋጋ አስላ እና Service Worker መዝግብ
+    calculateTripFare();
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/sw.js").catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
