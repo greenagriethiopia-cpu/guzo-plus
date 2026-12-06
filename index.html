@@ -203,6 +203,11 @@
       background: var(--primary-dark);
     }
 
+    .btn-primary:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
     .status-msg {
       margin-top: 12px;
       padding: 12px;
@@ -348,7 +353,7 @@
             <div id="fareDisplay" class="fare-summary"></div>
           </div>
 
-          <button type="submit" class="btn-primary">ጉዞ ይዘዙ</button>
+          <button type="submit" id="rideSubmitBtn" class="btn-primary">ጉዞ ይዘዙ</button>
           <div id="rideStatus" class="status-msg"></div>
         </form>
       </div>
@@ -411,7 +416,7 @@
             <input type="text" id="plateNumber" placeholder="ለምሳሌ፡ AA 3-12345" required />
           </div>
 
-          <button type="submit" class="btn-primary">እንደ አሽከርካሪ ይመዝገቡ</button>
+          <button type="submit" id="driverSubmitBtn" class="btn-primary">እንደ አሽከርካሪ ይመዝገቡ</button>
           <div id="driverStatus" class="status-msg"></div>
         </form>
       </div>
@@ -542,22 +547,32 @@
     document.getElementById("rideForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const statusEl = document.getElementById("rideStatus");
+      const btn = document.getElementById("rideSubmitBtn");
       const fareInfo = calculateTripFare();
+
+      const pickup = document.getElementById("pickupLocation").value.trim();
+      const dropoff = document.getElementById("dropoffLocation").value.trim();
 
       const payload = {
         appName: "ጉዞ ፖፕለስ",
         passengerName: document.getElementById("passengerName").value.trim(),
         passengerPhone: document.getElementById("passengerPhone").value.trim(),
-        pickupLocation: document.getElementById("pickupLocation").value.trim(),
-        dropoffLocation: document.getElementById("dropoffLocation").value.trim(),
+        pickupLocation: pickup,
+        dropoffLocation: dropoff,
+        pickup,
+        dropoff,
         vehicleType: fareInfo.vehicleLabel,
         distanceKm: parseFloat(document.getElementById("distanceKm").value) || 1,
         isRideShare: fareInfo.isShare,
         sharePassengers: fareInfo.passengers,
         baseFare: fareInfo.baseFare,
         estimatedFare: fareInfo.totalFare,
+        fare: fareInfo.totalFare,
         perPersonFare: fareInfo.perPersonFare
       };
+
+      btn.disabled = true;
+      btn.textContent = "በመላክ ላይ...";
 
       try {
         const res = await fetch("/api/rides", {
@@ -565,7 +580,10 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload)
         });
-        if (!res.ok) throw new Error("Request failed");
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.message || data.error || `HTTP ${res.status}`);
+        }
         statusEl.className = "status-msg success";
         statusEl.textContent =
           `የጉዞ ጥያቄዎ ተልኳል! (${fareInfo.isShare ? "ጉዞ ሼር - ለአንድ ሰው " + fareInfo.perPersonFare + " ብር" : "ጠቅላላ " + fareInfo.totalFare + " ብር"})`;
@@ -573,14 +591,17 @@
         calculateTripFare();
       } catch (err) {
         statusEl.className = "status-msg error";
-        statusEl.textContent = "ጥያቄውን መላክ አልተቻለም። እባክዎ እንደገና ይሞክሩ።";
+        statusEl.textContent = `ጥያቄውን መላክ አልተቻለም (${err.message})። እባክዎ እንደገና ይሞክሩ።`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "ጉዞ ይዘዙ";
       }
     });
 
-    
-      document.getElementById("driverForm").addEventListener("submit", async (e) => {
+    document.getElementById("driverForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const statusEl = document.getElementById("driverStatus");
+      const btn = document.getElementById("driverSubmitBtn");
 
       if (!licensePhotoBase64) {
         statusEl.className = "status-msg error";
@@ -600,14 +621,18 @@
         createdAt: new Date().toISOString()
       };
 
+      btn.disabled = true;
+      btn.textContent = "በመላክ ላይ...";
+
       try {
         const res = await fetch("/api/drivers", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload)
-        });  const data = await res.json().catch(() => ({}));
+        });
+        const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          throw new Error(data.message || data.error || `Server status ${res.status}`);
+          throw new Error(data.message || data.error || `HTTP ${res.status}`);
         }
         statusEl.className = "status-msg success";
         statusEl.textContent = "የአሽከርካሪ ምዝገባዎ ከመንጃ ፈቃድ ፎቶ ጋር በተሳካ ሁኔታ ተልኳል!";
@@ -618,6 +643,9 @@
       } catch (err) {
         statusEl.className = "status-msg error";
         statusEl.textContent = `ምዝገባውን መላክ አልተቻለም (${err.message})። እባክዎ እንደገና ይሞክሩ።`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "እንደ አሽከርካሪ ይመዝገቡ";
       }
     });
 
@@ -664,8 +692,8 @@
             (r) => `
             <div class="ride-item">
               <p><strong>ተሳፋሪ፡</strong> ${r.passengerName || "-"} (${r.passengerPhone || "-"})</p>
-              <p><strong>መስመር፡</strong> ${r.pickupLocation || "-"} → ${r.dropoffLocation || "-"}</p>
-              <p><strong>ተሽከርካሪ፡</strong> ${r.vehicleType || "-"} | <strong>ዋጋ፡</strong> ${r.estimatedFare || "-"} ብር ${r.isRideShare ? "(ጉዞ ሼር)" : ""}</p>
+              <p><strong>መስመር፡</strong> ${r.pickupLocation || r.pickup || "-"} → ${r.dropoffLocation || r.dropoff || "-"}</p>
+              <p><strong>ተሽከርካሪ፡</strong> ${r.vehicleType || "-"} | <strong>ዋጋ፡</strong> ${r.estimatedFare || r.fare || "-"} ብር ${r.isRideShare ? "(ጉዞ ሼር)" : ""}</p>
             </div>
           `
           )
