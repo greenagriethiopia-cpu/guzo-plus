@@ -536,34 +536,7 @@
       }
     });
 
-    // 5. የአሽከርካሪ ምዝገባ መላኪያ (ከመንጃ ፈቃድ ጋር)
-    document.getElementById("driverForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const statusEl = document.getElementById("driverStatus");
-
-      const payload = {
-        name: document.getElementById("driverName").value.trim(),
-        phone: document.getElementById("driverPhone").value.trim(),
-        licenseNumber: document.getElementById("driverLicense").value.trim(),
-        vehicleType: document.getElementById("driverVehicle").value,
-        plateNumber: document.getElementById("plateNumber").value.trim()
-      };
-
-      try {
-        const res = await fetch("/api/drivers", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        });
-        if (!res.ok) throw new Error("Driver registration failed");
-        statusEl.className = "status-msg success";
-        statusEl.textContent = "የአሽከርካሪ ምዝገባዎ (ከመንጃ ፈቃድ መረጃ ጋር) በተሳካ ሁኔታ ተልኳል!";
-        e.target.reset();
-      } catch (err) {
-        statusEl.className = "status-msg error";
-        statusEl.textContent = "ምዝገባውን መላክ አልተቻለም። እባክዎ እንደገና ይሞክሩ።";
-      }
-    });
+    
 
     // 6. የአስተዳደር ፓስወርድ መቆለፊያ እና መረጃ ማሳያ
     function unlockAdmin() {
