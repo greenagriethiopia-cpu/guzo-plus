@@ -58,7 +58,6 @@
       font-size: 1.4rem;
       font-weight: 800;
       color: #ffffff;
-      letter-spacing: 0.2px;
     }
 
     .brand-tag {
@@ -308,7 +307,7 @@
           </select>
         </div>
 
-        <div class="fare-preview" id="farePreview">ግምታዊ ዋጋ፡ 160 ብር</div>
+        <div class="fare-preview" id="farePreview">ግምታዊ ዋጋ (ባጃጅ)፡ 160 ብር</div>
 
         <button class="submit-btn" id="rideSubmitBtn" type="submit">ጉዞ ይጠይቁ</button>
       </form>
@@ -392,3 +391,222 @@
       const standardTotal = Math.round(rate.baseFare + km * rate.perKm);
       if (!isShare) {
         return {
+          vehicleLabel: rate.label,
+          km,
+          isShare: false,
+          passengers: 1,
+          totalFare: standardTotal,
+          perPersonFare: standardTotal
+        };
+      }
+
+      const passengers = parseInt(sharePassengersEl.value, 10) || 2;
+      const discountedTotal = Math.round(standardTotal * 0.85);
+      const perPersonFare = Math.max(rate.baseFare, Math.round(discountedTotal / passengers));
+      return {
+        vehicleLabel: rate.label,
+        km,
+        isShare: true,
+        passengers,
+        totalFare: discountedTotal,
+        perPersonFare
+      };
+    }
+
+    function updateFarePreview() {
+      const info = computeFareDetails();
+      if (!info.isShare) {
+        farePreviewEl.textContent = `ግምታዊ ዋጋ (${info.vehicleLabel})፡ ${info.totalFare} ብር`;
+      } else {
+        farePreviewEl.textContent =
+          `ጉዞ ሼር (${info.passengers} ሰው)፡ ለአንድ ሰው ${info.perPersonFare} ብር (ጠቅላላ ${info.totalFare} ብር)`;
+      }
+    }
+
+    vehicleTypeEl.addEventListener("change", updateFarePreview);
+    distanceKmEl.addEventListener("input", updateFarePreview);
+    isRideShareEl.addEventListener("change", updateFarePreview);
+    sharePassengersEl.addEventListener("change", updateFarePreview);
+    updateFarePreview();
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register(API_BASE + "/sw.js").catch(() => {});
+      });
+    }
+
+    async function loadRides() {
+      try {
+        const res = await fetch(API_BASE + "/api/rides");
+        if (!res.ok) {
+          ridesList.textContent = "ዝርዝር ማምጣት አልተቻለም።";
+          return;
+        }
+        const rides = await res.json();
+        if (!Array.isArray(rides) || rides.length === 0) {
+          ridesList.textContent = "ምንም የጉዞ ጥያቄ የለም።";
+          return;
+        }
+        ridesList.innerHTML = rides
+          .slice(0, 8)
+          .map(
+            (r) =>
+              '<div class="ride-item"><strong>' +
+              (r.passengerName || "ተጓዥ") +
+              "</strong>: " +
+              (r.pickup || r.pickupLocation || "") +
+              " → " +
+              (r.dropoff || r.dropoffLocation || "") +
+              " | <strong>" +
+              (r.fare || r.estimatedFare || 60) +
+              " ብር</strong> (" +
+              (r.status || "pending") +
+              ")</div>"
+          )
+          .join("");
+      } catch (_) {
+        ridesList.textContent = "ዝርዝሩን ማምጣት አልተቻለም።";
+      }
+    }
+
+    rideForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("rideSubmitBtn");
+      const info = computeFareDetails();
+      const pickup = document.getElementById("pickup").value.trim();
+      const dropoff = document.getElementById("dropoff").value.trim();
+
+      const payload = {
+        appName: "ጉዞ ፖፕለስ",
+        passengerName: document.getElementById("passengerName").value.trim(),
+        phone: document.getElementById("phone").value.trim(),
+        passengerPhone: document.getElementById("phone").value.trim(),
+        pickup,
+        dropoff,
+        pickupLocation: pickup,
+        dropoffLocation: dropoff,
+        vehicleType: info.vehicleLabel,
+        distanceKm: info.km,
+        isRideShare: info.isShare,
+        sharePassengers: info.passengers,
+        fare: info.totalFare,
+        estimatedFare: info.totalFare,
+        perPersonFare: info.perPersonFare,
+        rideType: info.isShare ? "shared" : "solo"
+      };
+
+      btn.disabled = true;
+      msg.style.color = "#15803d";
+      msg.textContent = "በመላክ ላይ...";
+
+      try {
+        const res = await fetch(API_BASE + "/api/rides", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          msg.style.color = "#15803d";
+          msg.textContent =
+            "✅ ጥያቄዎ በ" +
+            (data.fare || info.totalFare) +
+            " ብር ተመዝግቧል።" +
+            (info.isShare ? " (ለአንድ ሰው " + info.perPersonFare + " ብር)" : "");
+          rideForm.reset();
+          updateFarePreview();
+          loadRides();
+        } else {
+          msg.style.color = "#dc2626";
+          msg.textContent = "❌ ስህተት፡ " + (data.error || data.message || "መላክ አልተቻለም");
+        }
+      } catch (err) {
+        msg.style.color = "#dc2626";
+        msg.textContent = "❌ የኔትወርክ ስህተት፡ " + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("driverLicensePhoto").addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      const previewEl = document.getElementById("licensePreview");
+      if (!file) {
+        licensePhotoBase64 = "";
+        licensePhotoName = "";
+        previewEl.style.display = "none";
+        return;
+      }
+      if (file.size > 3 * 1024 * 1024) {
+        alert("የፎቶው መጠን ከ 3MB በላይ ነው። እባክዎ ትንሽ ፎቶ ይምረጡ።");
+        e.target.value = "";
+        previewEl.style.display = "none";
+        return;
+      }
+      licensePhotoName = file.name;
+      const reader = new FileReader();
+      reader.onload = () => {
+        licensePhotoBase64 = reader.result;
+        previewEl.src = licensePhotoBase64;
+        previewEl.style.display = "block";
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById("driverForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const driverMsg = document.getElementById("driverMsg");
+      const btn = document.getElementById("driverSubmitBtn");
+
+      if (!licensePhotoBase64) {
+        driverMsg.style.color = "#dc2626";
+        driverMsg.textContent = "❌ እባክዎ የመንጃ ፈቃድ ፎቶ ያያይዙ።";
+        return;
+      }
+
+      const payload = {
+        appName: "ጉዞ ፖፕለስ",
+        name: document.getElementById("driverName").value.trim(),
+        phone: document.getElementById("driverPhone").value.trim(),
+        licenseNumber: document.getElementById("driverLicense").value.trim(),
+        licensePhotoName,
+        licensePhotoBase64,
+        vehicleType: document.getElementById("driverVehicle").value,
+        plateNumber: document.getElementById("plateNumber").value.trim(),
+        createdAt: new Date().toISOString()
+      };
+
+      btn.disabled = true;
+      driverMsg.style.color = "#15803d";
+      driverMsg.textContent = "በመላክ ላይ...";
+
+      try {
+        const res = await fetch(API_BASE + "/api/drivers", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          driverMsg.style.color = "#15803d";
+          driverMsg.textContent = "✅ የአሽከርካሪ ምዝገባዎ ከመንጃ ፈቃድ ፎቶ ጋር በተሳካ ሁኔታ ተልኳል!";
+          e.target.reset();
+          licensePhotoBase64 = "";
+          licensePhotoName = "";
+          document.getElementById("licensePreview").style.display = "none";
+        } else {
+          driverMsg.style.color = "#dc2626";
+          driverMsg.textContent = "❌ ስህተት፡ " + (data.error || data.message || "ምዝገባው አልተሳካም");
+        }
+      } catch (err) {
+        driverMsg.style.color = "#dc2626";
+        driverMsg.textContent = "❌ የኔትወርክ ስህተት፡ " + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    loadRides();
+  </script>
+</body>
+</html>
