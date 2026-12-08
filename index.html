@@ -10,15 +10,17 @@
     :root {
       --navy: #0f253e;
       --navy-dark: #091727;
+      --orange: #e85d1a;
+      --orange-dark: #c2490f;
+      --gold: #d4a024;
       --green: #15803d;
       --green-dark: #166534;
-      --orange: #e85d1a;
-      --gold: #d4a024;
-      --bg: #e8eef3;
+      --bg: #e9eff4;
       --card: #ffffff;
       --text: #0f253e;
       --muted: #475569;
       --border: #cbd5e1;
+      --soft-gold: #fffbeb;
       --soft-green: #f0fdf4;
       --soft-green-border: #bbf7d0;
     }
@@ -196,7 +198,8 @@
 
     input:focus, select:focus {
       outline: none;
-      border-color: var(--navy);
+      border-color: var(--orange);
+      box-shadow: 0 0 0 2px rgba(232, 93, 26, 0.15);
     }
 
     .submit-btn {
@@ -205,16 +208,16 @@
       padding: 12px;
       border: none;
       border-radius: 8px;
-      background: var(--navy);
+      background: var(--orange);
       color: #ffffff;
       font-weight: 700;
       font-size: 1rem;
       cursor: pointer;
-      border-bottom: 3px solid var(--orange);
+      border-bottom: 3px solid var(--navy);
     }
 
     .submit-btn:hover {
-      background: var(--navy-dark);
+      background: var(--orange-dark);
     }
 
     .submit-btn:disabled {
@@ -537,76 +540,4 @@
         previewEl.style.display = "none";
         return;
       }
-      if (file.size > 3 * 1024 * 1024) {
-        alert("የፎቶው መጠን ከ 3MB በላይ ነው። እባክዎ ትንሽ ፎቶ ይምረጡ።");
-        e.target.value = "";
-        previewEl.style.display = "none";
-        return;
-      }
-      licensePhotoName = file.name;
-      const reader = new FileReader();
-      reader.onload = () => {
-        licensePhotoBase64 = reader.result;
-        previewEl.src = licensePhotoBase64;
-        previewEl.style.display = "block";
-      };
-      reader.readAsDataURL(file);
-    });
-
-    document.getElementById("driverForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const driverMsg = document.getElementById("driverMsg");
-      const btn = document.getElementById("driverSubmitBtn");
-
-      if (!licensePhotoBase64) {
-        driverMsg.style.color = "#dc2626";
-        driverMsg.textContent = "❌ እባክዎ የመንጃ ፈቃድ ፎቶ ያያይዙ።";
-        return;
-      }
-
-      const payload = {
-        appName: "ጉዞ ፖፕለስ",
-        name: document.getElementById("driverName").value.trim(),
-        phone: document.getElementById("driverPhone").value.trim(),
-        licenseNumber: document.getElementById("driverLicense").value.trim(),
-        licensePhotoName,
-        licensePhotoBase64,
-        vehicleType: document.getElementById("driverVehicle").value,
-        plateNumber: document.getElementById("plateNumber").value.trim(),
-        createdAt: new Date().toISOString()
-      };
-
-      btn.disabled = true;
-      driverMsg.style.color = "#15803d";
-      driverMsg.textContent = "በመላክ ላይ...";
-
-      try {
-        const res = await fetch(API_BASE + "/api/drivers", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        });
-        const data = await res.json().catch(() => ({}));
-        if (res.ok) {
-          driverMsg.style.color = "#15803d";
-          driverMsg.textContent = "✅ የአሽከርካሪ ምዝገባዎ ከመንጃ ፈቃድ ፎቶ ጋር በተሳካ ሁኔታ ተልኳል!";
-          e.target.reset();
-          licensePhotoBase64 = "";
-          licensePhotoName = "";
-          document.getElementById("licensePreview").style.display = "none";
-        } else {
-          driverMsg.style.color = "#dc2626";
-          driverMsg.textContent = "❌ ስህተት፡ " + (data.error || data.message || "ምዝገባው አልተሳካም");
-        }
-      } catch (err) {
-        driverMsg.style.color = "#dc2626";
-        driverMsg.textContent = "❌ የኔትወርክ ስህተት፡ " + err.message;
-      } finally {
-        btn.disabled = false;
-      }
-    });
-
-    loadRides();
-  </script>
-</body>
-</html>
+      if (file.size > 3 * 1024 *
