@@ -1,1 +1,172 @@
+const express = require('express');
+const router = express.Router();
+const Booking = require('../models/Booking');
+const Driver = require('../models/Driver');
 
+// የዋጋ ስሌት ተግባር (Fare Calculator)
+function calculateFare({ distanceKm = 0, rideType = 'private', config = {} }) {
+  const baseFare = config.baseFare ?? 100;       // መነሻ ዋጋ (ETB)
+  const ratePerKm = config.ratePerKm ?? 35;      // በኪሎሜትር (ETB)
+  const minFare = config.minFare ?? 120;         // አነስተኛ ዋጋ (ETB)
+  const sharedDiscount = config.sharedDiscount ?? 0.25; // 25% ቅናሽ ለጋራ ጉዞ
+
+  const safeDistance = Math.max(0, Number(distanceKm) || 0);
+  let rawFare = Math.max(minFare, baseFare + safeDistance * ratePerKm);
+
+  if (rideType === 'shared') {
+    rawFare = rawFare * (1 - sharedDiscount);
+  }
+
+  return Math.round(rawFare);
+}
+
+// ልዩ የትዕዛዝ ኮድ መፍጠሪያ
+function generateBookingCode() {
+  const randomNum = Math.floor(1000 + Math.random() * 9000);
+  return `GZP-${randomNum}`;
+}
+
+// POST /api/bookings — አዲስ ጉዞ መመዝገቢያ (ለPWA፣ Call Center እና Bot)
+router.post('/', async (req, res) => {
+  try {
+    const {
+      passenger,
+      bookingChannel = 'web_pwa',
+      rideType = 'private',
+      pickupLocation,
+      dropoffLocation,
+      estimatedDistanceKm = 0,
+      notes = '',
+    } = req.body;
+
+    if (!passenger?.phoneNumber || !pickupLocation?.label || !dropoffLocation?.label) {
+      return res.status(400).json({
+        success: false,
+        message: 'የተሳፋሪ ስልክ ቁጥር፣ መነሻ እና መድረሻ ያስፈልጋሉ።',
+      });
+    }
+
+    const estimatedFare = calculateFare({
+      distanceKm: estimatedDistanceKm,
+      rideType,
+    });
+
+    const booking = await Booking.create({
+      bookingCode: generateBookingCode(),
+      passenger: {
+        name: passenger.name || 'ተሳፋሪ',
+        phoneNumber: passenger.phoneNumber.trim(),
+        deviceType: passenger.deviceType || (bookingChannel === 'phone_call' ? 'feature_phone' : 'unknown'),
+      },
+      bookingChannel,
+      rideType,
+      pickupLocation,
+      dropoffLocation,
+      estimatedDistanceKm,
+      estimatedFare,
+      notes,
+      status: 'pending',
+    });
+
+    // ተስማሚ ሹፌሮችን መፈለግ
+    const driverQuery = {
+      approvalStatus: 'approved',
+      availabilityStatus: 'online',
+    };
+    if (rideType === 'shared') {
+      driverQuery['vehicle.isSharedRideEnabled'] = true;
+    }
+    if (pickupLocation?.area) {
+      driverQuery.currentArea = new RegExp(pickupLocation.area, 'i');
+    }
+
+    let matchedDrivers = await Driver.find(driverQuery).limit(10);
+
+    // በተመሳሳይ ሰፈር ሹፌር ካልተገኘ በመላው ከተማ online ያሉትን ማምጣት
+    if (matchedDrivers.length === 0) {
+      matchedDrivers = await Driver.find({
+        approvalStatus: 'approved',
+        availabilityStatus: 'online',
+      }).limit(10);
+    }
+
+    return res.status(201).json({
+      success: true,
+      message: 'ትዕዛዙ በተሳካ ሁኔታ ተመዝግቧል።',
+      booking,
+      matchedDrivers,
+    });
+  } catch (err) {
+    console.error('Booking creation error:', err);
+    return res.status(500).json({
+      success: false,
+      message: 'ትዕዛዝ ሲመዘገብ የሰርቨር ስህተት ተፈጥሯል።',
+    });
+  }
+});
+
+// POST /api/bookings/:id/assign-driver — ሹፌር መመደቢያ
+router.post('/:id/assign-driver', async (req, res) => {
+  try {
+    const { driverId } = req.body;
+    const driver = await Driver.findById(driverId);
+
+    if (!driver || driver.approvalStatus !== 'approved') {
+      return res.status(404).json({
+        success: false,
+        message: 'የተመረጠው ሹፌር አልተገኘም ወይም አልጸደቀም።',
+      });
+    }
+
+    const booking = await Booking.findByIdAndUpdate(
+      req.params.id,
+      {
+        assignedDriver: driver._id,
+        status: 'driver_assigned',
+      },
+      { new: true }
+    ).populate('assignedDriver');
+
+    if (!booking) {
+      return res.status(404).json({
+        success: false,
+        message: 'ትዕዛዙ አልተገኘም።',
+      });
+    }
+
+    // ሹፌሩ በጉዞ ላይ እንዳለ ማሳወቅ (ለጋራ ጉዞ መቀመጫ ካለው online ሊቆይ ይችላል)
+    if (booking.rideType === 'private') {
+      driver.availabilityStatus = 'on_trip';
+      await driver.save();
+    }
+
+    // ሹፌሩ አንድሮይድ ያልሆነ ስልክ ወይም ጥሪ የሚመርጥ ከሆነ የጥሪ/SMS ፍላጎት መመለስ
+    const dispatchInstruction =
+      driver.deviceType !== 'android' || driver.preferredContact === 'phone_call'
+        ? {
+            action: 'voice_call_and_sms',
+            targetPhone: driver.phoneNumber,
+            summaryAmharic: `ጉዞ ፖፕለስ (${booking.bookingCode}): መነሻ ${booking.pickupLocation.label} -> መድረሻ ${booking.dropoffLocation.label}። የተሳፋሪ ስልክ: ${booking.passenger.phoneNumber}`,
+          }
+        : {
+            action: 'telegram_or_pwa',
+            telegramChatId: driver.telegramChatId,
+            targetPhone: driver.phoneNumber,
+          };
+
+    return res.json({
+      success: true,
+      message: `${driver.fullName} ለትዕዛዝ ${booking.bookingCode} ተመድቧል።`,
+      booking,
+      dispatchInstruction,
+    });
+  } catch (err) {
+    console.error('Assign driver error:', err);
+    return res.status(500).json({
+      success: false,
+      message: 'ሹፌር ሲመደብ ስህተት ተፈጥሯል።',
+    });
+  }
+});
+
+module.exports = router;
