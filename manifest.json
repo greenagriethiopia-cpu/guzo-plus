@@ -1,19 +1,56 @@
 {
-  "name": "ጉዞ ፖፕለስ",
+  "name": "ጉዞ ፖፕለስ — Guzo Poplus",
   "short_name": "ጉዞ ፖፕለስ",
-  "description": "ፈጣን የጉዞ ጥያቄ፣ የአሽከርካሪ ምደባ እና የተሳለጠ የጉዞ መረዳጃ",
-  "start_url": "/",
+  "description": "ፈጣን የከተማ እና የጋራ ጉዞ ጥሪ፣ የዋጋ ማስያ፣ የስልክ ጥሪ/SMS አማራጭ እና የሹፌር መግቢያ ለሁሉም ተጠቃሚዎች።",
+  "start_url": "/index.html",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#0f253e",
-  "theme_color": "#0f253e",
+  "orientation": "portrait-primary",
+  "background_color": "#e2e8f0",
+  "theme_color": "#15803d",
   "lang": "am",
+  "dir": "ltr",
+  "categories": ["travel", "navigation", "transportation"],
   "icons": [
     {
-      "src": "/icon-512.svg",
+      "src": "/icons/icon-512x512.png",
       "sizes": "512x512",
-      "type": "image/svg+xml",
+      "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "ጉዞ ይዘዙ",
+      "short_name": "ጉዞ ይዘዙ",
+      "description": "አዲስ የጋራ ወይም የግል ጉዞ በፍጥነት ያስይዙ",
+      "url": "/index.html",
+      "icons": [
+        {
+          "src": "/icons/icon-512x512.png",
+          "sizes": "512x512",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "የሹፌር መግቢያ",
+      "short_name": "ሹፌር",
+      "description": "የሹፌር ምዝገባ እና የሚጠበቁ ጉዞዎች",
+      "url": "https://guzo-plus-05wo.onrender.com/driver",
+      "icons": [
+        {
+          "src": "/icons/icon-512x512.png",
+          "sizes": "512x512",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }
