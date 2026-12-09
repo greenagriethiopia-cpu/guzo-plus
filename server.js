@@ -1,7 +1,10 @@
-require('dotenv').config();
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
+
+try {
+  require('dotenv').config();
+} catch (_) {}
 
 const bookingRoutes = require('./routes/bookings');
 const rideRoutes = require('./routes/rides');
@@ -12,7 +15,6 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-// የሰርቨር ጤና ማረጋገጫ
 app.get('/health', (req, res) => {
   res.status(200).json({
     ok: true,
@@ -21,7 +23,6 @@ app.get('/health', (req, res) => {
   });
 });
 
-// መነሻ ገጽ መልዕክት
 app.get('/', (req, res) => {
   res.status(200).json({
     ok: true,
@@ -30,12 +31,10 @@ app.get('/', (req, res) => {
   });
 });
 
-// ዋና API እና የድረ-ገጽ መንገዶች
 app.use('/api/bookings', bookingRoutes);
 app.use('/api/rides', rideRoutes);
 app.use('/', portalRoutes);
 
-// ያልተገኘ መንገድ (404) ማስተናገጃ
 app.use((req, res) => {
   res.status(404).json({
     ok: false,
@@ -43,7 +42,6 @@ app.use((req, res) => {
   });
 });
 
-// አጠቃላይ የሰርቨር ስህተት ማስተናገጃ
 app.use((err, req, res, next) => {
   console.error('Unhandled Server Error:', err);
   res.status(500).json({
@@ -55,7 +53,6 @@ app.use((err, req, res, next) => {
 const PORT = process.env.PORT || 5000;
 const MONGO_URI = process.env.MONGO_URI;
 
-// ሰርቨሩን ማስነሳት (MongoDB ቢዘገይ ወይም ባይኖር እንኳ API ዝግጁ እንዲሆን)
 app.listen(PORT, () => {
   console.log(`Guzo Poplus ሰርቨር በፖርት ${PORT} ላይ ተጀምሯል`);
 });
@@ -70,5 +67,5 @@ if (MONGO_URI) {
       console.error('MongoDB ግንኙነት ስህተት:', err.message);
     });
 } else {
-  console.warn('ማሳሰቢያ፡ MONGO_URI አልተዋቀረም፤ ዳታቤዝ የሚጠይቁ routes ስህተት ሊመልሱ ይችላሉ።');
+  console.warn('ማሳሰቢያ፡ MONGO_URI አልተዋቀረም፤');
 }
