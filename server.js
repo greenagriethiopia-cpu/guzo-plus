@@ -6,15 +6,12 @@ try {
   require('dotenv').config();
 } catch (_) {}
 
-const bookingRoutes = require('./routes/bookings');
-const rideRoutes = require('./routes/rides');
-const portalRoutes = require('./routes/portal');
-
 const app = express();
 
 app.use(cors());
 app.use(express.json());
 
+// የሰርቨር ጤና ማረጋገጫ
 app.get('/health', (req, res) => {
   res.status(200).json({
     ok: true,
@@ -23,6 +20,7 @@ app.get('/health', (req, res) => {
   });
 });
 
+// መነሻ ገጽ መልዕክት
 app.get('/', (req, res) => {
   res.status(200).json({
     ok: true,
@@ -31,10 +29,22 @@ app.get('/', (req, res) => {
   });
 });
 
-app.use('/api/bookings', bookingRoutes);
-app.use('/api/rides', rideRoutes);
-app.use('/', portalRoutes);
+// አማራጭ Routes (ካሉ ይጫናሉ፣ ከሌሉ ሰርቨሩን አያስቆሙም)
+function tryMountRoute(mountPath, modulePath) {
+  try {
+    const routeModule = require(modulePath);
+    app.use(mountPath, routeModule);
+    console.log(`Route ተያይዟል: ${mountPath} <- ${modulePath}`);
+  } catch (err) {
+    console.warn(`ማሳሰቢያ፡ ${modulePath} አልተገኘም (${err.code || err.message})`);
+  }
+}
 
+tryMountRoute('/api/bookings', './routes/bookings');
+tryMountRoute('/api/rides', './routes/rides');
+tryMountRoute('/', './routes/portal');
+
+// ያልተገኘ መንገድ (404) ማስተናገጃ
 app.use((req, res) => {
   res.status(404).json({
     ok: false,
@@ -42,6 +52,7 @@ app.use((req, res) => {
   });
 });
 
+// አጠቃላይ የሰርቨር ስህተት ማስተናገጃ
 app.use((err, req, res, next) => {
   console.error('Unhandled Server Error:', err);
   res.status(500).json({
