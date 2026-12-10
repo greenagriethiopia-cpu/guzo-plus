@@ -67,6 +67,7 @@ const MONGO_URI = process.env.MONGO_URI;
 app.listen(PORT, () => {
   console.log(`Guzo Poplus ሰርቨር በፖርት ${PORT} ላይ ተጀምሯል`);
 });
+const mongoUri = process.env.MONGODB_URI || process.env.MONGO_URI;
 
 if (MONGO_URI) {
   mongoose
