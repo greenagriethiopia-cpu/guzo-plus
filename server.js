@@ -25,18 +25,18 @@ app.get('/', (req, res) => {
   res.status(200).json({
     ok: true,
     message: 'ጉዞ ፖፕለስ API እየሰራ ነው',
-    endpoints: ['/health', '/api/rides', '/api/bookings', '/driver', '/admin'],
+    endpoints: ['/health', '/api/rides', '/api/bookings'],
   });
 });
 
-// አማራጭ Routes (ካሉ ይጫናሉ፣ ከሌሉ ሰርቨሩን አያስቆሙም)
+// አማራጭ Routes (ካሉ ይጫናሉ፤ ከሌሉ ሰርቨሩን አያስቆሙም)
 function tryMountRoute(mountPath, modulePath) {
   try {
     const routeModule = require(modulePath);
     app.use(mountPath, routeModule);
-    console.log(`Route ተያይዟል: ${mountPath} <- ${modulePath}`);
+    console.log(`Route ተጭኗል: ${mountPath} <- ${modulePath}`);
   } catch (err) {
-    console.warn(`ማሳሰቢያ፡ ${modulePath} አልተገኘም (${err.code || err.message})`);
+    console.warn(`ማሳሰቢያ: ${modulePath} አልተገኘም (${err.code || err.message})`);
   }
 }
 
@@ -48,7 +48,7 @@ tryMountRoute('/', './routes/portal');
 app.use((req, res) => {
   res.status(404).json({
     ok: false,
-    error: `መንገዱ አልተገኘም: ${req.method} ${req.originalUrl}`,
+    error: `መንገድ አልተገኘም: ${req.method} ${req.originalUrl}`,
   });
 });
 
@@ -62,22 +62,22 @@ app.use((err, req, res, next) => {
 });
 
 const PORT = process.env.PORT || 5000;
-const MONGO_URI = process.env.MONGO_URI;
+const mongoUri = (process.env.MONGODB_URI || process.env.MONGO_URI || '').trim();
 
 app.listen(PORT, () => {
   console.log(`Guzo Poplus ሰርቨር በፖርት ${PORT} ላይ ተጀምሯል`);
-});
-const mongoUri = process.env.MONGODB_URI || process.env.MONGO_URI;
 
-if (MONGO_URI) {
+  if (!mongoUri) {
+    console.warn('ማሳሰቢያ: MONGODB_URI ወይም MONGO_URI አልተዋቀረም!');
+    return;
+  }
+
   mongoose
-    .connect(MONGO_URI)
+    .connect(mongoUri)
     .then(() => {
       console.log('MongoDB Atlas በተሳካ ሁኔታ ተገናኝቷል');
     })
     .catch((err) => {
       console.error('MongoDB ግንኙነት ስህተት:', err.message);
     });
-} else {
-  console.warn('ማሳሰቢያ፡ MONGO_URI አልተዋቀረም፤');
-}
+});
