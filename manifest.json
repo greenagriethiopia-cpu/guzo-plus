@@ -6,20 +6,20 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#e2e8f0",
-  "theme_color": "#15803d",
+  "background_color": "#0f243e",
+  "theme_color": "#ea580c",
   "lang": "am",
   "dir": "ltr",
   "categories": ["travel", "navigation", "transportation"],
   "icons": [
     {
-      "src": "/icons/icon-512x512.png",
+      "src": "/icon-512x512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icons/icon-512x512.png",
+      "src": "/icon-512x512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
@@ -33,7 +33,7 @@
       "url": "/index.html",
       "icons": [
         {
-          "src": "/icons/icon-512x512.png",
+          "src": "/icon-512x512.png",
           "sizes": "512x512",
           "type": "image/png"
         }
@@ -46,7 +46,7 @@
       "url": "https://guzo-plus-05wo.onrender.com/driver",
       "icons": [
         {
-          "src": "/icons/icon-512x512.png",
+          "src": "/icon-512x512.png",
           "sizes": "512x512",
           "type": "image/png"
         }
