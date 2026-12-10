@@ -1,83 +1,123 @@
-const express = require('express');
-const mongoose = require('mongoose');
-const cors = require('cors');
+// Booking & Ride Schemas (በቀጥታ በ server.js ውስጥ)
+const bookingSchema = new mongoose.Schema(
+  {
+    pickup: { type: String, required: true, trim: true },
+    dropoff: { type: String, required: true, trim: true },
+    rideType: {
+      type: String,
+      enum: ['shared', 'private', 'delivery'],
+      default: 'shared',
+    },
+    phone: { type: String, required: true, trim: true },
+    fare: { type: Number, required: true, default: 150 },
+    status: {
+      type: String,
+      enum: ['pending', 'assigned', 'completed', 'cancelled'],
+      default: 'pending',
+    },
+  },
+  { timestamps: true }
+);
 
-try {
-  require('dotenv').config();
-} catch (_) {}
+const rideDriverSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    phone: { type: String, required: true, trim: true },
+    vehicle: { type: String, required: true, trim: true },
+    available: { type: Boolean, default: true },
+  },
+  { timestamps: true }
+);
 
-const app = express();
+const Booking = mongoose.models.Booking || mongoose.model('Booking', bookingSchema);
+const RideDriver =
+  mongoose.models.RideDriver || mongoose.model('RideDriver', rideDriverSchema);
 
-app.use(cors());
-app.use(express.json());
+const FARE_RATES = {
+  shared: 150,
+  private: 350,
+  delivery: 220,
+};
 
-// የሰርቨር ጤና ማረጋገጫ
-app.get('/health', (req, res) => {
-  res.status(200).json({
-    ok: true,
-    service: 'guzo-poplus-api',
-    dbConnected: mongoose.connection.readyState === 1,
-  });
-});
-
-// መነሻ ገጽ መልዕክት
-app.get('/', (req, res) => {
-  res.status(200).json({
-    ok: true,
-    message: 'ጉዞ ፖፕለስ API እየሰራ ነው',
-    endpoints: ['/health', '/api/rides', '/api/bookings'],
-  });
-});
-
-// አማራጭ Routes (ካሉ ይጫናሉ፤ ከሌሉ ሰርቨሩን አያስቆሙም)
-function tryMountRoute(mountPath, modulePath) {
+// Bookings Routes
+app.get('/api/bookings', async (req, res) => {
   try {
-    const routeModule = require(modulePath);
-    app.use(mountPath, routeModule);
-    console.log(`Route ተጭኗል: ${mountPath} <- ${modulePath}`);
+    const bookings = await Booking.find().sort({ createdAt: -1 }).limit(50);
+    res.status(200).json({ ok: true, bookings });
   } catch (err) {
-    console.warn(`ማሳሰቢያ: ${modulePath} አልተገኘም (${err.code || err.message})`);
+    console.error('GET /api/bookings error:', err);
+    res.status(500).json({ ok: false, error: 'የጉዞ ትዕዛዞችን ማምጣት አልተቻለም።' });
   }
-}
-
-tryMountRoute('/api/bookings', './routes/bookings');
-tryMountRoute('/api/rides', './routes/rides');
-tryMountRoute('/', './routes/portal');
-
-// ያልተገኘ መንገድ (404) ማስተናገጃ
-app.use((req, res) => {
-  res.status(404).json({
-    ok: false,
-    error: `መንገድ አልተገኘም: ${req.method} ${req.originalUrl}`,
-  });
 });
 
-// አጠቃላይ የሰርቨር ስህተት ማስተናገጃ
-app.use((err, req, res, next) => {
-  console.error('Unhandled Server Error:', err);
-  res.status(500).json({
-    ok: false,
-    error: 'የሰርቨር ውስጣዊ ስህተት ተፈጥሯል።',
-  });
-});
+app.post('/api/bookings', async (req, res) => {
+  try {
+    const { pickup, dropoff, rideType = 'shared', phone } = req.body || {};
 
-const PORT = process.env.PORT || 5000;
-const mongoUri = (process.env.MONGODB_URI || process.env.MONGO_URI || '').trim();
+    if (!pickup || !dropoff || !phone) {
+      return res.status(400).json({
+        ok: false,
+        error: 'መነሻ፣ መድረሻ እና ስልክ ቁጥር ማስገባት ግድ ነው።',
+      });
+    }
 
-app.listen(PORT, () => {
-  console.log(`Guzo Poplus ሰርቨር በፖርት ${PORT} ላይ ተጀምሯል`);
+    const normalizedType = FARE_RATES[rideType] ? rideType : 'shared';
+    const fare = FARE_RATES[normalizedType];
 
-  if (!mongoUri) {
-    console.warn('ማሳሰቢያ: MONGODB_URI ወይም MONGO_URI አልተዋቀረም!');
-    return;
-  }
-
-  mongoose
-    .connect(mongoUri)
-    .then(() => {
-      console.log('MongoDB Atlas በተሳካ ሁኔታ ተገናኝቷል');
-    })
-    .catch((err) => {
-      console.error('MongoDB ግንኙነት ስህተት:', err.message);
+    const booking = await Booking.create({
+      pickup,
+      dropoff,
+      rideType: normalizedType,
+      phone,
+      fare,
     });
+
+    res.status(201).json({
+      ok: true,
+      message: 'የጉዞ ትዕዛዝ በተሳካ ሁኔታ ተመዝግቧል።',
+      booking,
+    });
+  } catch (err) {
+    console.error('POST /api/bookings error:', err);
+    res.status(500).json({ ok: false, error: 'የጉዞ ትዕዛዙን ማስቀመጥ አልተቻለም።' });
+  }
+});
+
+// Rides (Drivers) Routes
+app.get('/api/rides', async (req, res) => {
+  try {
+    const drivers = await RideDriver.find().sort({ createdAt: -1 }).limit(50);
+    res.status(200).json({ ok: true, drivers });
+  } catch (err) {
+    console.error('GET /api/rides error:', err);
+    res.status(500).json({ ok: false, error: 'የሹፌሮችን ዝርዝር ማምጣት አልተቻለም።' });
+  }
+});
+
+app.post('/api/rides', async (req, res) => {
+  try {
+    const { name, phone, vehicle } = req.body || {};
+
+    if (!name || !phone || !vehicle) {
+      return res.status(400).json({
+        ok: false,
+        error: 'ሙሉ ስም፣ ስልክ ቁጥር እና የተሽከርካሪ መረጃ ማስገባት ግድ ነው።',
+      });
+    }
+
+    const driver = await RideDriver.create({
+      name,
+      phone,
+      vehicle,
+    });
+
+    res.status(201).json({
+      ok: true,
+      message: 'ሹፌር በተሳካ ሁኔታ ተመዝግቧል።',
+      driver,
+    });
+  } catch (err) {
+    console.error('POST /api/rides error:', err);
+    res.status(500).json({ ok: false, error: 'ሹፌሩን መመዝገብ አልተቻለም።' });
+  }
 });
