@@ -1,4 +1,46 @@
-// Booking & Ride Schemas (በቀጥታ በ server.js ውስጥ)
+const express = require('express');
+const mongoose = require('mongoose');
+const cors = require('cors');
+
+const app = express();
+const PORT = process.env.PORT || 10000;
+
+app.use(cors());
+app.use(express.json());
+
+// MongoDB Connection
+const MONGO_URI =
+  process.env.MONGODB_URI ||
+  process.env.MONGO_URI ||
+  process.env.DATABASE_URL ||
+  '';
+
+let dbConnected = false;
+
+async function connectDB() {
+  if (!MONGO_URI) {
+    console.warn('⚠️ MONGODB_URI / MONGO_URI አልተቀመጠም');
+    return;
+  }
+  try {
+    await mongoose.connect(MONGO_URI);
+    dbConnected = true;
+    console.log('MongoDB Atlas በተሳካ ሁኔታ ተገናኝቷል');
+  } catch (err) {
+    dbConnected = false;
+    console.error('MongoDB ግንኙነት አልተሳካም:', err.message);
+  }
+}
+
+mongoose.connection.on('connected', () => {
+  dbConnected = true;
+});
+
+mongoose.connection.on('disconnected', () => {
+  dbConnected = false;
+});
+
+// Schemas & Models (በአንድ ቦታ ብቻ)
 const bookingSchema = new mongoose.Schema(
   {
     pickup: { type: String, required: true, trim: true },
@@ -39,7 +81,26 @@ const FARE_RATES = {
   delivery: 220,
 };
 
-// Bookings Routes
+// Root & Health
+app.get('/', (req, res) => {
+  res.json({
+    ok: true,
+    service: 'guzo-poplus-api',
+    message: 'Guzo Poplus API እየሰራ ነው',
+    endpoints: ['/health', '/api/rides', '/api/bookings'],
+  });
+});
+
+app.get('/health', (req, res) => {
+  const isConnected = mongoose.connection.readyState === 1 || dbConnected;
+  res.json({
+    ok: true,
+    service: 'guzo-poplus-api',
+    dbConnected: isConnected,
+  });
+});
+
+// Bookings Routes (አንድ ጊዜ ብቻ)
 app.get('/api/bookings', async (req, res) => {
   try {
     const bookings = await Booking.find().sort({ createdAt: -1 }).limit(50);
@@ -83,7 +144,7 @@ app.post('/api/bookings', async (req, res) => {
   }
 });
 
-// Rides (Drivers) Routes
+// Rides (Drivers) Routes (አንድ ጊዜ ብቻ)
 app.get('/api/rides', async (req, res) => {
   try {
     const drivers = await RideDriver.find().sort({ createdAt: -1 }).limit(50);
@@ -120,4 +181,19 @@ app.post('/api/rides', async (req, res) => {
     console.error('POST /api/rides error:', err);
     res.status(500).json({ ok: false, error: 'ሹፌሩን መመዝገብ አልተቻለም።' });
   }
+});
+
+// 404 Handler
+app.use((req, res) => {
+  res.status(404).json({
+    ok: false,
+    error: `መንገድ አልተገኘም: ${req.method} ${req.originalUrl}`,
+  });
+});
+
+// Start Server
+connectDB().finally(() => {
+  app.listen(PORT, () => {
+    console.log(`Guzo Poplus ሰርቨር በፖርት ${PORT} ላይ ተጀምሯል`);
+  });
 });
