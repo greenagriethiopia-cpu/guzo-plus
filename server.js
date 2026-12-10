@@ -475,6 +475,9 @@ app.post('/api/rides', async (req, res) => {
     res.status(500).json({ ok: false, error: 'Failed to register driver' });
   }
 });
+app.get(['/', '/index.html'], (req, res) => {
+  res.sendFile(path.join(__dirname, 'index.html'));
+});
 
 // 404 Handler
 app.use((req, res) => {
