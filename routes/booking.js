@@ -1,49 +1,4 @@
-const express = require('express');
-const mongoose = require('mongoose');
-
-const router = express.Router();
-
-const bookingSchema = new mongoose.Schema(
-  {
-    pickup: { type: String, required: true, trim: true },
-    dropoff: { type: String, required: true, trim: true },
-    rideType: {
-      type: String,
-      enum: ['shared', 'private', 'delivery'],
-      default: 'shared',
-    },
-    phone: { type: String, required: true, trim: true },
-    fare: { type: Number, required: true, default: 150 },
-    status: {
-      type: String,
-      enum: ['pending', 'assigned', 'completed', 'cancelled'],
-      default: 'pending',
-    },
-  },
-  { timestamps: true }
-);
-
-const Booking = mongoose.models.Booking || mongoose.model('Booking', bookingSchema);
-
-const FARE_RATES = {
-  shared: 150,
-  private: 350,
-  delivery: 220,
-};
-
-// ሁሉንም የጉዞ ትዕዛዞች ማምጣት
-router.get('/', async (req, res) => {
-  try {
-    const bookings = await Booking.find().sort({ createdAt: -1 }).limit(50);
-    res.status(200).json({ ok: true, bookings });
-  } catch (err) {
-    console.error('GET /api/bookings error:', err);
-    res.status(500).json({ ok: false, error: 'የጉዞ ትዕዛዞችን ማምጣት አልተቻለም።' });
-  }
-});
-
-// አዲስ የጉዞ ትዕዛዝ ማስገባት
-router.post('/', async (req, res) => {
+app.post('/api/bookings', async (req, res) => {
   try {
     const { pickup, dropoff, rideType = 'shared', phone } = req.body || {};
 
@@ -65,6 +20,52 @@ router.post('/', async (req, res) => {
       fare,
     });
 
+    if (bot) {
+      const drivers = await RideDriver.find({
+        available: true,
+        telegramId: { $nin: [null, ''] },
+      });
+
+      const keyboard = Markup.inlineKeyboard([
+        [
+          Markup.button.callback(
+            '✅ ጉዞውን ተቀበል',
+            `accept_booking_${booking._id}`
+          ),
+        ],
+      ]);
+
+      const alertText =
+        `🌐 *አዲስ የጉዞ ፖፕለስ የጉዞ ትዕዛዝ!*\n` +
+        `📍 መነሻ፡ *${pickup}*\n` +
+        `🏁 መድረሻ፡ *${dropoff}*\n` +
+        `📞 ስልክ፡ *${phone}*\n` +
+        `💵 ዋጋ፡ *${fare} ብር*`;
+
+      for (const drv of drivers) {
+        try {
+          await bot.telegram.sendMessage(String(drv.telegramId).trim(), alertText, {
+            parse_mode: 'Markdown',
+            ...keyboard,
+          });
+        } catch (e) {
+          console.error('Web booking Telegram notify failed:', drv.telegramId, e.message);
+        }
+      }
+
+      if (process.env.ADMIN_CHAT_ID) {
+        try {
+          await bot.telegram.sendMessage(
+            String(process.env.ADMIN_CHAT_ID).trim(),
+            alertText,
+            { parse_mode: 'Markdown' }
+          );
+        } catch (e) {
+          console.error('Admin chat notify failed:', e.message);
+        }
+      }
+    }
+
     res.status(201).json({
       ok: true,
       message: 'የጉዞ ትዕዛዝ በተሳካ ሁኔታ ተመዝግቧል።',
@@ -75,5 +76,3 @@ router.post('/', async (req, res) => {
     res.status(500).json({ ok: false, error: 'የጉዞ ትዕዛዙን ማስቀመጥ አልተቻለም።' });
   }
 });
-
-module.exports = router;
