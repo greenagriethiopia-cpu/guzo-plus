@@ -14,6 +14,7 @@ const driverSchema = new mongoose.Schema({
   telegramId: { type: String, required: true, unique: true },
   name: { type: String, default: 'ሹፌር' },
   plateNumber: { type: String, required: true },
+  licenseNumber: { type: String, default: '' },
   isAvailable: { type: Boolean, default: true },
   createdAt: { type: Date, default: Date.now }
 });
@@ -53,7 +54,7 @@ function estimateFare(pickup, destination) {
   }
 
   const baseFare = 150;
-  const routeFactor = (cleanPickup.length + cleanDestination.length) * 6;
+  const routeFactor = (cleanPickup.length + cleanDestination.length) * 4;
   const cappedExtra = Math.min(Math.max(routeFactor, 30), 300);
   const rawFare = baseFare + cappedExtra;
 
@@ -66,7 +67,7 @@ async function connectDB() {
     return;
   }
   await mongoose.connect(MONGO_URI);
-  console.log('🍃 ከMongoDB Atlas ጋር በተሳካ ሁኔታ ተገናኝቷል!');
+  console.log('✅ MongoDB Atlas በተሳካ ሁኔታ ተገናኝቷል!');
 }
 
 bot.start(async (ctx) => {
@@ -74,12 +75,12 @@ bot.start(async (ctx) => {
   userSessions.delete(telegramId);
 
   await ctx.reply(
-    `🚕 *እንኳን ወደ ጉዞ ፕላስ (Guzo Plus) በደህና መጡ!*\n\n` +
-    `እባክዎ የሚፈልጉትን አማራጭ ይምረጡ፦\n` +
-    `1 — 🧍 የተሳፋሪ ጉዞ ማዘዝ\n` +
-    `2 — 🚗 እንደ ሹፌር መመዝገብ / ታርጋ ማዘመን\n` +
-    `3 — 🔄 የሹፌር ሁኔታ መቀያየር (Available / Busy)\n` +
-    `4 — 📊 የሹፌር ገቢ እና የተጠናቀቁ ጉዞዎች`,
+    '🚗 *እንኳን ወደ ጉዞ ፕላስ (Guzo Plus) በሰላም መጡ!*\n' +
+      'እባክዎ የሚፈልጉትን አማራጭ ይምረጡ፦\n' +
+      '1️⃣ *🚕 ጉዞ ይጠይቁ*\n' +
+      '2️⃣ *👨‍✈️ ሹፌር ይሁኑ / ያድሱ*\n' +
+      '3️⃣ *🔄 የሹፌር ሁኔታ ቀይር (Available / Busy)*\n' +
+      '4️⃣ *📊 የሹፌር መረጃ እና ገቢ ይመልከቱ*',
     { parse_mode: 'Markdown' }
   );
 });
@@ -98,20 +99,29 @@ bot.on('text', async (ctx) => {
     if (!session) {
       if (text === '1') {
         userSessions.set(telegramId, { step: 'awaiting_pickup' });
-        await ctx.reply('🧍 *የመነሻ ቦታዎን ያስገቡ (ለምሳሌ፡ ጎተራ 47):*', { parse_mode: 'Markdown' });
+        await ctx.reply(
+          '📍 *እባክዎ መነሻ ቦታ ያስገቡ (ለምሳሌ፡ ጎተራ 47):*',
+          { parse_mode: 'Markdown' }
+        );
         return;
       }
 
       if (text === '2') {
         userSessions.set(telegramId, { step: 'awaiting_plate' });
-        await ctx.reply('🚗 *እባክዎ የመኪናዎን ታርጋ ያስገቡ (ለምሳሌ፡ 3-AA-12345):*', { parse_mode: 'Markdown' });
+        await ctx.reply(
+          '🚗 *እባክዎ የመኪና ሰሌዳ ቁጥር ያስገቡ (ለምሳሌ፡ 3-AA-12345):*',
+          { parse_mode: 'Markdown' }
+        );
         return;
       }
 
       if (text === '3') {
         const existingDriver = await Driver.findOne({ telegramId });
         if (!existingDriver) {
-          await ctx.reply('⚠️ መጀመሪያ እንደ ሹፌር ይመዝገቡ (አማራጭ *2* ይላኩ)።', { parse_mode: 'Markdown' });
+          await ctx.reply(
+            '⚠️ *እርስዎ እንደ ሹፌር አልተመዘገቡም (ለመመዝገብ "2" ይላኩ)።*',
+            { parse_mode: 'Markdown' }
+          );
           return;
         }
 
@@ -124,8 +134,8 @@ bot.on('text', async (ctx) => {
 
         await ctx.reply(
           updatedDriver.isAvailable
-            ? `🟢 *አሁን ዝግጁ (Available) ነዎት!*\nአዳዲስ የጉዞ ጥያቄዎች ይደርስዎታል።`
-            : `🔴 *አሁን በጉዞ ላይ / ያልተመቸ (Busy) ነዎት!*\nአዳዲስ የጉዞ ጥያቄዎች ለጊዜው አይላኩልዎትም።`,
+            ? '🟢 *አሁን ዝግጁ (Available) ነዎት! አዳዲስ ትዕዛዞች ይደርስዎታል።*'
+            : '🔴 *አሁን ስራ ላይ (Busy) ነዎት። አዳዲስ ትዕዛዞች አይላኩልዎትም።*',
           { parse_mode: 'Markdown' }
         );
         return;
@@ -134,7 +144,10 @@ bot.on('text', async (ctx) => {
       if (text === '4') {
         const existingDriver = await Driver.findOne({ telegramId });
         if (!existingDriver) {
-          await ctx.reply('⚠️ መጀመሪያ እንደ ሹፌር ይመዝገቡ (አማራጭ *2* ይላኩ)።', { parse_mode: 'Markdown' });
+          await ctx.reply(
+            '⚠️ *እርስዎ እንደ ሹፌር አልተመዘገቡም (ለመመዝገብ "2" ይላኩ)።*',
+            { parse_mode: 'Markdown' }
+          );
           return;
         }
 
@@ -150,19 +163,20 @@ bot.on('text', async (ctx) => {
         );
 
         await ctx.reply(
-          `📊 *የሹፌር ማጠቃለያ (Guzo Plus)*\n\n` +
-          `👤 ሹፌር: *${existingDriver.name}*\n` +
-          `🚘 ታርጋ: *${existingDriver.plateNumber}*\n` +
-          `📌 የአሁን ሁኔታ: *${existingDriver.isAvailable ? '🟢 Available (ዝግጁ)' : '🔴 Busy (በጉዞ ላይ)'}*\n` +
-          `🏁 የተጠናቀቁ ጉዞዎች: *${totalCompleted}*\n` +
-          `💰 ግምታዊ ጠቅላላ ገቢ: *${totalEarnings} ብር*`,
+          '📊 *የሹፌር መረጃ (Guzo Plus)*\n' +
+            `👤 *ስም:* ${existingDriver.name}\n` +
+            `🚗 *ሰሌዳ:* ${existingDriver.plateNumber}\n` +
+            `🪪 *መንጃ ፈቃድ:* ${existingDriver.licenseNumber || 'አልተመዘገበም'}\n` +
+            `🚦 *ሁኔታ:* ${existingDriver.isAvailable ? '🟢 Available (ዝግጁ)' : '🔴 Busy (ስራ ላይ)'}\n` +
+            `✅ *የተጠናቀቁ ጉዞዎች:* ${totalCompleted}\n` +
+            `💰 *ጠቅላላ ግምታዊ ገቢ:* ${totalEarnings} ብር`,
           { parse_mode: 'Markdown' }
         );
         return;
       }
 
       await ctx.reply(
-        'እባክዎ *1* (ተሳፋሪ)፣ *2* (ሹፌር)፣ *3* (ሁኔታ መቀያየር) ወይም *4* (ገቢ እና ጉዞዎች) ይምረጡ፣ ወይም /start ይላኩ።',
+        'ለመጀመር *1* (ጉዞ)፣ *2* (ሹፌር)፣ *3* (ሁኔታ መቀየር) ወይም *4* (የሹፌር መረጃ) ይላኩ ወይም /start ይበሉ።',
         { parse_mode: 'Markdown' }
       );
       return;
@@ -170,17 +184,21 @@ bot.on('text', async (ctx) => {
 
     if (session.step === 'awaiting_pickup') {
       if (!text) {
-        await ctx.reply('⚠️ እባክዎ የመነሻ ቦታ ያስገቡ።');
+        await ctx.reply('⚠️ እባክዎ መነሻ ቦታ ያስገቡ።');
         return;
       }
+
       userSessions.set(telegramId, { step: 'awaiting_destination', pickup: text });
-      await ctx.reply('🏁 *የመድረሻ ቦታዎን ያስገቡ (ለምሳሌ፡ ቦሌ):*', { parse_mode: 'Markdown' });
+      await ctx.reply(
+        '🏁 *እባክዎ መድረሻ ቦታ ያስገቡ (ለምሳሌ፡ ቦሌ):*',
+        { parse_mode: 'Markdown' }
+      );
       return;
     }
 
     if (session.step === 'awaiting_destination') {
       if (!text) {
-        await ctx.reply('⚠️ እባክዎ የመድረሻ ቦታ ያስገቡ።');
+        await ctx.reply('⚠️ እባክዎ መድረሻ ቦታ ያስገቡ።');
         return;
       }
 
@@ -199,25 +217,25 @@ bot.on('text', async (ctx) => {
       });
 
       await ctx.reply(
-        `✅ *የጉዞ ጥያቄዎ ተመዝግቧል!*\n\n` +
-        `📍 መነሻ: *${pickup}*\n` +
-        `🏁 መድረሻ: *${destination}*\n` +
-        `💰 ግምታዊ ዋጋ: *${estimatedFare} ብር*\n\n` +
-        `🔍 አቅራቢያ ያሉ ሹፌሮችን እየፈለግን ነው... ሹፌር ሲቀበል ወዲያውኑ እናሳውቅዎታለን::`,
+        '✅ *የጉዞ ትዕዛዝ ተመዝግቧል!*\n' +
+          `📍 *መነሻ:* ${pickup}\n` +
+          `🏁 *መድረሻ:* ${destination}\n` +
+          `💰 *ግምታዊ ዋጋ:* ${estimatedFare} ብር\n` +
+          '🔍 *ሹፌር እየተፈለገ ነው... እባክዎ በአጭሩ ይጠብቁ።*',
         { parse_mode: 'Markdown' }
       );
 
       const drivers = await Driver.find({ isAvailable: true });
       const keyboard = Markup.inlineKeyboard([
-        [Markup.button.callback('✅ ጉዞውን ተቀበል', `accept_trip_${trip._id}`)]
+        [Markup.button.callback('✅ ትዕዛዝ ተቀበል', `accept_trip_${trip._id}`)]
       ]);
 
       const dispatchText =
-        `🚨 *አዲስ የጉዞ ጥያቄ ደርሷል!*\n\n` +
-        `🧍 ተሳፋሪ: *${passengerName}*\n` +
-        `📍 መነሻ: *${pickup}*\n` +
-        `🏁 መድረሻ: *${destination}*\n` +
-        `💰 ግምታዊ ዋጋ: *${estimatedFare} ብር*`;
+        '🚨 *አዲስ የጉዞ ጥያቄ!*\n\n' +
+        `👤 *ተሳፋሪ:* ${passengerName}\n` +
+        `📍 *መነሻ:* ${pickup}\n` +
+        `🏁 *መድረሻ:* ${destination}\n` +
+        `💰 *ግምታዊ ዋጋ:* ${estimatedFare} ብር`;
 
       for (const drv of drivers) {
         try {
@@ -234,10 +252,30 @@ bot.on('text', async (ctx) => {
 
     if (session.step === 'awaiting_plate') {
       if (!text) {
-        await ctx.reply('⚠️ እባክዎ ትክክለኛ የመኪና ታርጋ ያስገቡ።');
+        await ctx.reply('⚠️ እባክዎ የመኪና ሰሌዳ ቁጥር ያስገቡ።');
         return;
       }
 
+      userSessions.set(telegramId, {
+        step: 'awaiting_license',
+        plateNumber: text
+      });
+
+      await ctx.reply(
+        '🪪 *እባክዎ የመንጃ ፈቃድ ቁጥርዎን ያስገቡ (ለምሳሌ፡ AA-012345):*',
+        { parse_mode: 'Markdown' }
+      );
+      return;
+    }
+
+    if (session.step === 'awaiting_license') {
+      if (!text) {
+        await ctx.reply('⚠️ እባክዎ የመንጃ ፈቃድ ቁጥር ያስገቡ።');
+        return;
+      }
+
+      const plateNumber = session.plateNumber;
+      const licenseNumber = text;
       userSessions.delete(telegramId);
 
       const driver = await Driver.findOneAndUpdate(
@@ -246,7 +284,8 @@ bot.on('text', async (ctx) => {
           $set: {
             telegramId,
             name: passengerName,
-            plateNumber: text,
+            plateNumber,
+            licenseNumber,
             isAvailable: true
           }
         },
@@ -254,17 +293,18 @@ bot.on('text', async (ctx) => {
       );
 
       await ctx.reply(
-        `✅ *እንደ ሹፌር በተሳካ ሁኔታ ተመዝግበዋል!*\n\n` +
-        `👤 ስም: *${driver.name}*\n` +
-        `🚘 ታርጋ: *${driver.plateNumber}*\n` +
-        `🟢 ሁኔታ: *ዝግጁ (Available)*\n\n` +
-        `አዳዲስ የጉዞ ጥያቄዎች ሲመጡ ወዲያውኑ ይደርስዎታል።`,
+        '✅ *የሹፌር ምዝገባ በተሳካ ሁኔታ ተጠናቋል!*\n' +
+          `👤 *ስም:* ${driver.name}\n` +
+          `🚗 *ሰሌዳ:* ${driver.plateNumber}\n` +
+          `🪪 *መንጃ ፈቃድ:* ${driver.licenseNumber}\n` +
+          '🟢 *ሁኔታ:* Available (ዝግጁ)',
         { parse_mode: 'Markdown' }
       );
+      return;
     }
   } catch (err) {
-    console.error('❌ Error handling message:', err.message);
-    await ctx.reply('⚠️ ችግር ተፈጥሯል። እባክዎ እንደገና ይሞክሩ ወይም /start ይላኩ።');
+    console.error('❌ Error in text handler:', err.message);
+    await ctx.reply('⚠️ ይቅርታ፣ ችግር አጋጥሟል። እባክዎ እንደገና ይሞክሩ።');
   }
 });
 
@@ -272,14 +312,12 @@ bot.action(/^accept_trip_(.+)$/, async (ctx) => {
   try {
     const tripId = ctx.match[1];
     const driverTelegramId = String(ctx.from.id);
-    const driverName =
-      [ctx.from.first_name, ctx.from.last_name].filter(Boolean).join(' ') ||
-      ctx.from.username ||
-      'ሹፌር';
 
     const driver = await Driver.findOne({ telegramId: driverTelegramId });
     if (!driver) {
-      await ctx.answerCbQuery('⚠️ ጉዞ ለመቀበል መጀመሪያ እንደ ሹፌር ይመዝገቡ (አማራጭ 2)።', { show_alert: true });
+      await ctx.answerCbQuery('⚠️ ይህንን ትዕዛዝ ለመቀበል እንደ ሹፌር ይመዝገቡ ("2" ይላኩ)።', {
+        show_alert: true
+      });
       return;
     }
 
@@ -289,7 +327,7 @@ bot.action(/^accept_trip_(.+)$/, async (ctx) => {
         $set: {
           status: 'accepted',
           driverId: driverTelegramId,
-          driverName: driver.name || driverName,
+          driverName: driver.name,
           plateNumber: driver.plateNumber
         }
       },
@@ -297,7 +335,9 @@ bot.action(/^accept_trip_(.+)$/, async (ctx) => {
     );
 
     if (!claimedTrip) {
-      await ctx.answerCbQuery('⚠️ ይህ ጉዞ አስቀድሞ በሌላ ሹፌር ተወስዷል ወይም ተዘግቷል።', { show_alert: true });
+      await ctx.answerCbQuery('⚠️ ይህ ትዕዛዝ በሌላ ሹፌር ተወስዷል ወይም ተሰርዟል።', {
+        show_alert: true
+      });
       return;
     }
 
@@ -306,23 +346,22 @@ bot.action(/^accept_trip_(.+)$/, async (ctx) => {
       { $set: { isAvailable: false } }
     );
 
-    await ctx.answerCbQuery('✅ ጉዞውን ተቀብለዋል! (ሁኔታዎ Busy ሆኗል)');
-
+    await ctx.answerCbQuery('✅ ትዕዛዝ ተቀብለዋል! (አሁን Busy ነዎት)');
     await ctx.editMessageText(
-      `✅ *ጉዞው ተቀባይነት አግኝቷል!*\n\n` +
-      `🧍 ተሳፋሪ: *${claimedTrip.passengerName}*\n` +
-      `📍 መነሻ: *${claimedTrip.pickup}*\n` +
-      `🏁 መድረሻ: *${claimedTrip.destination}*\n` +
-      `💰 ግምታዊ ዋጋ: *${claimedTrip.estimatedFare} ብር*\n` +
-      `🚘 የመኪና ታርጋ: *${claimedTrip.plateNumber || 'አልተገለጸም'}*\n` +
-      `🔴 የሹፌር ሁኔታ: *Busy (በጉዞ ላይ)*\n\n` +
-      `ጉዞውን ሲጨርሱ ወይም ሲሰርዙ ከታች ያሉትን ቁልፎች ይጠቀሙ፦`,
+      '✅ *ትዕዛዝ ተቀብለዋል!*\n' +
+        `👤 *ተሳፋሪ:* ${claimedTrip.passengerName}\n` +
+        `📍 *መነሻ:* ${claimedTrip.pickup}\n` +
+        `🏁 *መድረሻ:* ${claimedTrip.destination}\n` +
+        `💰 *ግምታዊ ዋጋ:* ${claimedTrip.estimatedFare} ብር\n` +
+        `🚗 *ሰሌዳ:* ${claimedTrip.plateNumber || 'አልተመዘገበም'}\n` +
+        '🔴 *ሁኔታ:* Busy (ስራ ላይ)\n\n' +
+        'ጉዞውን ሲያጠናቅቁ ወይም ሲሰርዙ ከታች ያሉትን አዝራሮች ይጠቀሙ፦',
       {
         parse_mode: 'Markdown',
         ...Markup.inlineKeyboard([
           [
-            Markup.button.callback('🏁 ጉዞውን ጨርስ', `complete_trip_${claimedTrip._id}`),
-            Markup.button.callback('❌ ጉዞውን ሰርዝ', `cancel_trip_${claimedTrip._id}`)
+            Markup.button.callback('✅ ጉዞ ጨርስ', `complete_trip_${claimedTrip._id}`),
+            Markup.button.callback('❌ ጉዞ ሰርዝ', `cancel_trip_${claimedTrip._id}`)
           ]
         ])
       }
@@ -330,17 +369,19 @@ bot.action(/^accept_trip_(.+)$/, async (ctx) => {
 
     await bot.telegram.sendMessage(
       claimedTrip.passengerId,
-      `🎉 *ሹፌር ተገኝቷል! ጉዞዎ ተቀባይነት አግኝቷል።*\n\n` +
-      `🚘 ሹፌር: *${claimedTrip.driverName}*\n` +
-      `🔢 የመኪና ታርጋ: *${claimedTrip.plateNumber}*\n` +
-      `📍 መነሻ: *${claimedTrip.pickup}*\n` +
-      `🏁 መድረሻ: *${claimedTrip.destination}*\n` +
-      `💰 ግምታዊ ዋጋ: *${claimedTrip.estimatedFare} ብር*`,
+      '🎉 *ሹፌር ተገኝቷል! ጉዞዎ ተቀባይነት አግኝቷል።*\n' +
+        `👨‍✈️ *ሹፌር:* ${claimedTrip.driverName}\n` +
+        `🚗 *ሰሌዳ ቁጥር:* ${claimedTrip.plateNumber}\n` +
+        `📍 *መነሻ:* ${claimedTrip.pickup}\n` +
+        `🏁 *መድረሻ:* ${claimedTrip.destination}\n` +
+        `💰 *ግምታዊ ዋጋ:* ${claimedTrip.estimatedFare} ብር`,
       { parse_mode: 'Markdown' }
     );
   } catch (err) {
     console.error('❌ Error accepting trip:', err.message);
-    try { await ctx.answerCbQuery('⚠️ ጉዞውን መቀበል አልተቻለም።', { show_alert: true }); } catch (_) {}
+    try {
+      await ctx.answerCbQuery('⚠️ ትዕዛዝ መቀበል አልተቻለም።', { show_alert: true });
+    } catch (_) {}
   }
 });
 
@@ -356,7 +397,9 @@ bot.action(/^complete_trip_(.+)$/, async (ctx) => {
     );
 
     if (!updatedTrip) {
-      await ctx.answerCbQuery('⚠️ ይህ ጉዞ አልተገኘም ወይም አስቀድሞ ተጠናቋል።', { show_alert: true });
+      await ctx.answerCbQuery('⚠️ ይህ ትዕዛዝ አስቀድሞ ተጠናቋል ወይም ተሰርዟል።', {
+        show_alert: true
+      });
       return;
     }
 
@@ -365,30 +408,32 @@ bot.action(/^complete_trip_(.+)$/, async (ctx) => {
       { $set: { isAvailable: true } }
     );
 
-    await ctx.answerCbQuery('🏁 ጉዞው ተጠናቋል! (ሁኔታዎ Available ተመልሷል)');
+    await ctx.answerCbQuery('🎉 ጉዞ ተጠናቋል! (ድጋሚ Available ሆነዋል)');
     await ctx.editMessageText(
-      `🏁 *ጉዞው ተጠናቋል!*\n\n` +
-      `🧍 ተሳፋሪ: *${updatedTrip.passengerName}*\n` +
-      `📍 መነሻ: *${updatedTrip.pickup}*\n` +
-      `🏁 መድረሻ: *${updatedTrip.destination}*\n` +
-      `💰 ክፍያ: *${updatedTrip.estimatedFare} ብር*\n` +
-      `📌 ሁኔታ: *completed*\n` +
-      `🟢 የሹፌር ሁኔታ: *Available (ዝግጁ)*`,
+      '🏁 *ጉዞ ተጠናቋል!*\n' +
+        `👤 *ተሳፋሪ:* ${updatedTrip.passengerName}\n` +
+        `📍 *መነሻ:* ${updatedTrip.pickup}\n` +
+        `🏁 *መድረሻ:* ${updatedTrip.destination}\n` +
+        `💰 *ግምታዊ ዋጋ:* ${updatedTrip.estimatedFare} ብር\n` +
+        '📌 *ሁኔታ:* completed\n' +
+        '🟢 *ሁኔታ:* Available (ዝግጁ)',
       { parse_mode: 'Markdown' }
     );
 
     await bot.telegram.sendMessage(
       updatedTrip.passengerId,
-      `🏁 *ጉዞዎ በሰላም ተጠናቋል!*\n\n` +
-      `📍 መነሻ: *${updatedTrip.pickup}*\n` +
-      `🏁 መድረሻ: *${updatedTrip.destination}*\n` +
-      `💰 ክፍያ: *${updatedTrip.estimatedFare} ብር*\n` +
-      `ስለተጠቀሙን እናመሰግናለን! ጉዞ ፕላስ።`,
+      '✅ *ጉዞዎ በሰላም ተጠናቋል! እናመሰግናለን!*\n' +
+        `📍 *መነሻ:* ${updatedTrip.pickup}\n` +
+        `🏁 *መድረሻ:* ${updatedTrip.destination}\n` +
+        `💰 *ግምታዊ ዋጋ:* ${updatedTrip.estimatedFare} ብር\n` +
+        'አዲስ ጉዞ ለማዘዝ /start ይላኩ።',
       { parse_mode: 'Markdown' }
     );
   } catch (err) {
     console.error('❌ Error completing trip:', err.message);
-    try { await ctx.answerCbQuery('⚠️ ጉዞውን መጨረስ አልተቻለም።', { show_alert: true }); } catch (_) {}
+    try {
+      await ctx.answerCbQuery('⚠️ ጉዞ ማጠናቀቅ አልተቻለም።', { show_alert: true });
+    } catch (_) {}
   }
 });
 
@@ -404,7 +449,9 @@ bot.action(/^cancel_trip_(.+)$/, async (ctx) => {
     );
 
     if (!cancelledTrip) {
-      await ctx.answerCbQuery('⚠️ ይህ ጉዞ አልተገኘም ወይም አስቀድሞ ተዘግቷል።', { show_alert: true });
+      await ctx.answerCbQuery('⚠️ ይህ ጉዞ አስቀድሞ ተጠናቋል ወይም ተሰርዟል።', {
+        show_alert: true
+      });
       return;
     }
 
@@ -413,40 +460,41 @@ bot.action(/^cancel_trip_(.+)$/, async (ctx) => {
       { $set: { isAvailable: true } }
     );
 
-    await ctx.answerCbQuery('❌ ጉዞው ተሰርዟል። (ሁኔታዎ Available ተመልሷል)');
+    await ctx.answerCbQuery('❌ ጉዞ ተሰርዟል! (ድጋሚ Available ሆነዋል)');
     await ctx.editMessageText(
-      `❌ *ጉዞው ተሰርዟል!*\n\n` +
-      `🧍 ተሳፋሪ: *${cancelledTrip.passengerName}*\n` +
-      `📍 መነሻ: *${cancelledTrip.pickup}*\n` +
-      `🏁 መድረሻ: *${cancelledTrip.destination}*\n` +
-      `📌 ሁኔታ: *cancelled*\n` +
-      `🟢 የሹፌር ሁኔታ: *Available (ዝግጁ)*`,
+      '❌ *ጉዞ ተሰርዟል!*\n' +
+        `👤 *ተሳፋሪ:* ${cancelledTrip.passengerName}\n` +
+        `📍 *መነሻ:* ${cancelledTrip.pickup}\n` +
+        `🏁 *መድረሻ:* ${cancelledTrip.destination}\n` +
+        '📌 *ሁኔታ:* cancelled\n' +
+        '🟢 *ሁኔታ:* Available (ዝግጁ)',
       { parse_mode: 'Markdown' }
     );
 
     await bot.telegram.sendMessage(
       cancelledTrip.passengerId,
-      `❌ *ይቅርታ፣ የተቀበለው ጉዞ ተሰርዟል።*\n\n` +
-      `📍 መነሻ: *${cancelledTrip.pickup}*\n` +
-      `🏁 መድረሻ: *${cancelledTrip.destination}*\n` +
-      `እንደገና ለመጠየቅ /start ይላኩ።`,
+      '❌ *ይቅርታ፣ ጉዞዎ ተሰርዟል።*\n' +
+        `📍 *መነሻ:* ${cancelledTrip.pickup}\n` +
+        `🏁 *መድረሻ:* ${cancelledTrip.destination}\n` +
+        'እንደገና ለማዘዝ /start ይላኩ።',
       { parse_mode: 'Markdown' }
     );
   } catch (err) {
     console.error('❌ Error cancelling trip:', err.message);
-    try { await ctx.answerCbQuery('⚠️ ጉዞውን መሰረዝ አልተቻለም።', { show_alert: true }); } catch (_) {}
+    try {
+      await ctx.answerCbQuery('⚠️ ጉዞ መሰረዝ አልተቻለም።', { show_alert: true });
+    } catch (_) {}
   }
 });
 
 async function startBot() {
   await connectDB();
   if (!BOT_TOKEN) {
-    console.log('⚠️ BOT_TOKEN ባለመኖሩ ቦቱ አልተጀመረም።');
+    console.log('⚠️ BOT_TOKEN ስለሌለ ቦቱ አልተጀመረም።');
     return;
   }
   await bot.launch();
-  console.log('🤖 ጉዞ ፕላስ (Guzo Plus) Telegram ቦት ተጀምሯል!');
+  console.log('🚀 ጉዞ ፕላስ (Guzo Plus) Telegram ቦት ተጀምሯል!');
 }
 
 module.exports = { startBot };
-
