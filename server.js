@@ -509,6 +509,50 @@ app.post('/api/bookings', async (req, res) => {
         error: 'መነሻ፣ መድረሻ እና ስልክ ቁጥር ማስገባት ግድ ነው።',
       });
     }
+app.patch('/api/bookings/:id/status', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status, password } = req.body || {};
+    const allowedStatuses = ['pending', 'assigned', 'completed', 'cancelled'];
+
+    if (!allowedStatuses.includes(status)) {
+      return res.status(400).json({
+        ok: false,
+        error: 'የተሳሳተ የጉዞ ሁኔታ ነው።',
+      });
+    }
+
+    const headerPass = req.headers['x-admin-password'] || password;
+    if (String(headerPass || '') !== String(ADMIN_PASSWORD)) {
+      return res.status(401).json({
+        ok: false,
+        error: 'የአስተዳደር ፓስወርድ ያስፈልጋል።',
+      });
+    }
+
+    const updatedBooking = await Booking.findByIdAndUpdate(
+      id,
+      { $set: { status } },
+      { new: true }
+    );
+
+    if (!updatedBooking) {
+      return res.status(404).json({
+        ok: false,
+        error: 'የጉዞ ትዕዛዙ አልተገኘም።',
+      });
+    }
+
+    res.status(200).json({
+      ok: true,
+      message: `የጉዞ ሁኔታ ወደ ${status} ተቀይሯል።`,
+      booking: updatedBooking,
+    });
+  } catch (err) {
+    console.error('PATCH /api/bookings/:id/status error:', err);
+    res.status(500).json({ ok: false, error: 'የጉዞ ሁኔታን ማዘመን አልተቻለም።' });
+  }
+});
 
     const normalizedType = FARE_RATES[rideType] ? rideType : 'shared';
     const fare = FARE_RATES[normalizedType];
