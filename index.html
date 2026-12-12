@@ -585,6 +585,16 @@
         btn.textContent = 'ሹፌር ይመዝገቡ';
       }
     });
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker
+        .register('/sw.js')
+        .then(() => console.log('Guzo Poplus PWA Service Worker registered'))
+        .catch((err) => console.warn('SW registration failed:', err));
+    });
+  }
+</script>
 
     checkServerHealth();
   </script>
