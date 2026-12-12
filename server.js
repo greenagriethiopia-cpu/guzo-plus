@@ -11,14 +11,15 @@ app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname)));
 
-const BOT_TOKEN = process.env.BOT_TOKEN || '';
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '1234';
-const ADMIN_CHAT_ID = process.env.ADMIN_CHAT_ID || '';
-const MONGO_URI =
+const BOT_TOKEN = (process.env.BOT_TOKEN || '').trim();
+const ADMIN_PASSWORD = (process.env.ADMIN_PASSWORD || '1234').trim();
+const ENV_ADMIN_CHAT_ID = (process.env.ADMIN_CHAT_ID || '').trim();
+const MONGO_URI = (
   process.env.MONGODB_URI ||
   process.env.MONGO_URI ||
   process.env.DATABASE_URL ||
-  '';
+  ''
+).trim();
 
 let dbConnected = false;
 
@@ -77,10 +78,17 @@ const rideDriverSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+const settingSchema = new mongoose.Schema({
+  key: { type: String, required: true, unique: true },
+  value: { type: String, required: true },
+});
+
 const Booking =
   mongoose.models.Booking || mongoose.model('Booking', bookingSchema);
 const RideDriver =
   mongoose.models.RideDriver || mongoose.model('RideDriver', rideDriverSchema);
+const AppSetting =
+  mongoose.models.AppSetting || mongoose.model('AppSetting', settingSchema);
 
 const FARE_RATES = {
   shared: 150,
@@ -107,6 +115,52 @@ const mainMenuKeyboard = Markup.keyboard([
 let bot = null;
 const userSessions = new Map();
 
+function escapeHtml(text) {
+  return String(text || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+async function getAdminRecipients() {
+  const recipients = new Set();
+  if (ENV_ADMIN_CHAT_ID) {
+    recipients.add(ENV_ADMIN_CHAT_ID);
+  }
+  try {
+    const saved = await AppSetting.findOne({ key: 'admin_chat_id' });
+    if (saved && saved.value) {
+      recipients.add(String(saved.value).trim());
+    }
+  } catch (err) {
+    console.warn('Could not fetch admin_chat_id:', err.message);
+  }
+  return Array.from(recipients);
+}
+
+async function sendAdminTelegram(htmlMessage, extra = {}) {
+  if (!bot) return false;
+  const admins = await getAdminRecipients();
+  if (admins.length === 0) {
+    console.warn('No ADMIN_CHAT_ID configured; send /admin to the bot first');
+    return false;
+  }
+
+  let sentAny = false;
+  for (const chatId of admins) {
+    try {
+      await bot.telegram.sendMessage(chatId, htmlMessage, {
+        parse_mode: 'HTML',
+        ...extra,
+      });
+      sentAny = true;
+    } catch (err) {
+      console.error('Admin Telegram send failed:', chatId, err.message);
+    }
+  }
+  return sentAny;
+}
+
 function estimateBotFare(pickup, destination, rideMode = 'shared') {
   const cleanPickup = (pickup || '').trim();
   const cleanDest = (destination || '').trim();
@@ -125,13 +179,8 @@ function estimateBotFare(pickup, destination, rideMode = 'shared') {
   return rideMode === 'private' ? fare + 150 : fare;
 }
 
-async function notifyDriversAndAdmin(booking, passengerLabel = 'ተሳፋሪ (ድረ-ገጽ)') {
+async function notifyBookingToTelegram(booking, passengerLabel = 'ተሳፋሪ (ድረ-ገጽ)') {
   if (!bot) return;
-
-  const drivers = await RideDriver.find({
-    available: true,
-    telegramId: { $nin: [null, ''] },
-  });
 
   const keyboard = Markup.inlineKeyboard([
     [
@@ -142,49 +191,63 @@ async function notifyDriversAndAdmin(booking, passengerLabel = 'ተሳፋሪ (�
     ],
   ]);
 
-  const alertText =
-    `🚨 *አዲስ የጉዞ ፖፕለስ የጉዞ ትዕዛዝ!*\n` +
-    `👤 ተሳፋሪ፡ *${passengerLabel}*\n` +
-    `📍 መነሻ፡ *${booking.pickup}*\n` +
-    `🏁 መድረሻ፡ *${booking.dropoff}*\n` +
-    `📞 ስልክ፡ *${booking.phone}*\n` +
-    `💵 ዋጋ፡ *${booking.fare} ብር*`;
+  const alertHtml =
+    `🚨 <b>አዲስ የጉዞ ፖፕለስ የጉዞ ጥያቄ!</b>\n` +
+    `👤 ተሳፋሪ፡ <b>${escapeHtml(passengerLabel)}</b>\n` +
+    `📍 መነሻ፡ <b>${escapeHtml(booking.pickup)}</b>\n` +
+    `🏁 መድረሻ፡ <b>${escapeHtml(booking.dropoff)}</b>\n` +
+    `🚘 አይነት፡ <b>${escapeHtml(booking.rideType)}</b>\n` +
+    `📞 ስልክ፡ <b>${escapeHtml(booking.phone)}</b>\n` +
+    `💵 ዋጋ፡ <b>${escapeHtml(booking.fare)} ብር</b>`;
+
+  const sentIds = new Set();
+
+  const drivers = await RideDriver.find({
+    available: true,
+    telegramId: { $nin: [null, ''] },
+  });
 
   for (const drv of drivers) {
+    const chatId = String(drv.telegramId).trim();
+    if (!chatId || sentIds.has(chatId)) continue;
     try {
-      await bot.telegram.sendMessage(String(drv.telegramId).trim(), alertText, {
-        parse_mode: 'Markdown',
+      await bot.telegram.sendMessage(chatId, alertHtml, {
+        parse_mode: 'HTML',
         ...keyboard,
       });
+      sentIds.add(chatId);
     } catch (e) {
-      console.error('Driver notify failed:', drv.telegramId, e.message);
+      console.error('Driver notify failed:', chatId, e.message);
     }
   }
 
-  if (ADMIN_CHAT_ID) {
+  const admins = await getAdminRecipients();
+  for (const adminId of admins) {
+    if (!adminId || sentIds.has(adminId)) continue;
     try {
-      await bot.telegram.sendMessage(String(ADMIN_CHAT_ID).trim(), alertText, {
-        parse_mode: 'Markdown',
+      await bot.telegram.sendMessage(adminId, alertHtml, {
+        parse_mode: 'HTML',
         ...keyboard,
       });
+      sentIds.add(adminId);
     } catch (e) {
-      console.error('Admin chat notify failed:', e.message);
+      console.error('Admin notify failed:', adminId, e.message);
     }
   }
 }
 
 async function startRideFlow(ctx, telegramId, rideMode) {
   userSessions.set(telegramId, { step: 'awaiting_pickup', rideMode });
-  await ctx.reply('📍 እባክዎ *መነሻ* ቦታ ያስገቡ (ለምሳሌ፡ ጎተራ):', {
-    parse_mode: 'Markdown',
+  await ctx.reply('📍 እባክዎ <b>መነሻ</b> ቦታ ያስገቡ (ለምሳሌ፡ ጎተራ):', {
+    parse_mode: 'HTML',
   });
 }
 
 async function startDriverFlow(ctx, telegramId, passengerName) {
   userSessions.set(telegramId, { step: 'awaiting_plate', passengerName });
   await ctx.reply(
-    '🚗 እባክዎ *የተሽከርካሪ ሰሌዳ ቁጥር (ታርጋ)* ያስገቡ (ለምሳሌ፡ 3-AA-12345):',
-    { parse_mode: 'Markdown' }
+    '🚗 እባክዎ <b>የተሽከርካሪ ሰሌዳ ቁጥር (ታርጋ)</b> ያስገቡ (ለምሳሌ፡ 3-AA-12345):',
+    { parse_mode: 'HTML' }
   );
 }
 
@@ -195,13 +258,29 @@ if (BOT_TOKEN) {
     const telegramId = String(ctx.from.id);
     userSessions.delete(telegramId);
     await ctx.reply(
-      '🚖 *እንኳን ወደ ጉዞ ፖፕለስ በደህና መጡ!*\n' +
+      '🚖 <b>እንኳን ወደ ጉዞ ፖፕለስ በደህና መጡ!</b>\n' +
         'እባክዎ የሚፈልጉትን አማራጭ ይምረጡ፦\n' +
         '1 - 🧍‍♂️ የተሳፋሪ ጉዞ ማዘዝ\n' +
         '2 - 🚗 እንደ ሹፌር መመዝገብ / ታርጋ እና መንጃ ፈቃድ ማዘመን\n' +
         '3 - 🔄 የሹፌር ሁኔታ መቀያየር (Available / Busy)\n' +
-        '4 - 📊 የሹፌር ገቢ እና የተጠናቀቁ ጉዞዎች',
-      { parse_mode: 'Markdown', ...mainMenuKeyboard }
+        '4 - 📊 የሹፌር ገቢ እና የተጠናቀቁ ጉዞዎች\n' +
+        '🔐 አስተዳዳሪ ከሆኑ <b>/admin</b> ይላኩ',
+      { parse_mode: 'HTML', ...mainMenuKeyboard }
+    );
+  });
+
+  bot.command('admin', async (ctx) => {
+    const telegramId = String(ctx.from.id);
+    await AppSetting.findOneAndUpdate(
+      { key: 'admin_chat_id' },
+      { $set: { value: telegramId } },
+      { upsert: true, new: true }
+    );
+    await ctx.reply(
+      `✅ <b>የአስተዳዳሪ ቴሌግራም ተመዝግቧል!</b>\n` +
+        `🆔 Chat ID: <code>${escapeHtml(telegramId)}</code>\n` +
+        `ከአሁን በኋላ ከድረ-ገጹ የሚላኩ <b>የጉዞ ጥያቄዎች</b>፣ <b>የሹፌር ምዝገባዎች</b> እና <b>የአስተዳደር</b> መልእክቶች በቀጥታ እዚህ ይደርስዎታል።`,
+      { parse_mode: 'HTML', ...mainMenuKeyboard }
     );
   });
 
@@ -221,29 +300,25 @@ if (BOT_TOKEN) {
           await startRideFlow(ctx, telegramId, 'private');
           return;
         }
-
         if (text === BUTTON_LABELS.SHARED_RIDE) {
           await startRideFlow(ctx, telegramId, 'shared');
           return;
         }
-
         if (text === BUTTON_LABELS.BECOME_DRIVER) {
           await startDriverFlow(ctx, telegramId, passengerName);
           return;
         }
-
         if (text === BUTTON_LABELS.ABOUT) {
           await ctx.reply(
-            'ℹ️ *ጉዞ ፖፕለስ* — የከተማ የጋራ እና የግል ጉዞ አገልግሎት፣ የሹፌር ምዝገባ እና ፈጣን የትዕዛዝ ማስተናገጃ።',
-            { parse_mode: 'Markdown', ...mainMenuKeyboard }
+            'ℹ️ <b>ጉዞ ፖፕለስ</b> — የከተማ የጋራ እና የግል ጉዞ አገልግሎት፣ የሹፌር ምዝገባ እና ፈጣን የትዕዛዝ ማስተናገጃ።',
+            { parse_mode: 'HTML', ...mainMenuKeyboard }
           );
           return;
         }
-
         if (text === BUTTON_LABELS.SUPPORT) {
           await ctx.reply(
-            '📞 *የጉዞ ፖፕለስ እርዳታ*\nስልክ፡ *0923579382*\nእርዳታ ለማግኘት ይደውሉ ወይም */start* ይላኩ።',
-            { parse_mode: 'Markdown', ...mainMenuKeyboard }
+            '📞 <b>የጉዞ ፖፕለስ እርዳታ</b>\nስልክ፡ <b>0923579382</b>\nእርዳታ ለማግኘት ይደውሉ ወይም <b>/start</b> ይላኩ።',
+            { parse_mode: 'HTML', ...mainMenuKeyboard }
           );
           return;
         }
@@ -256,69 +331,62 @@ if (BOT_TOKEN) {
           await startRideFlow(ctx, telegramId, 'shared');
           return;
         }
-
         if (text === '2') {
           await startDriverFlow(ctx, telegramId, passengerName);
           return;
         }
-
         if (text === '3') {
           const existingDriver = await RideDriver.findOne({ telegramId });
           if (!existingDriver) {
             await ctx.reply(
-              '⚠️ በመጀመሪያ እንደ ሹፌር ይመዝገቡ (አማራጭ *2* ወይም *🧑‍✈️ ሹፌር ይሁኑ* ይጫኑ)።',
-              { parse_mode: 'Markdown', ...mainMenuKeyboard }
+              '⚠️ በመጀመሪያ እንደ ሹፌር ይመዝገቡ (አማራጭ <b>2</b> ወይም <b>🧑‍✈️ ሹፌር ይሁኑ</b> ይጫኑ)።',
+              { parse_mode: 'HTML', ...mainMenuKeyboard }
             );
             return;
           }
-
           const updated = await RideDriver.findOneAndUpdate(
             { telegramId },
             { $set: { available: !existingDriver.available } },
             { new: true }
           );
-
           await ctx.reply(
             updated.available
-              ? '🟢 አሁን *Available (ዝግጁ)* ነዎት — የጉዞ ጥሪዎች ይደርስዎታል።'
-              : '🔴 አሁን *Busy (ስራ ላይ)* ነዎት።',
-            { parse_mode: 'Markdown', ...mainMenuKeyboard }
+              ? '🟢 አሁን <b>Available (ዝግጁ)</b> ነዎት — የጉዞ ጥሪዎች ይደርስዎታል።'
+              : '🔴 አሁን <b>Busy (ስራ ላይ)</b> ነዎት።',
+            { parse_mode: 'HTML', ...mainMenuKeyboard }
           );
           return;
         }
-
         if (text === '4') {
           const existingDriver = await RideDriver.findOne({ telegramId });
           if (!existingDriver) {
             await ctx.reply(
-              '⚠️ በመጀመሪያ እንደ ሹፌር ይመዝገቡ (አማራጭ *2* ወይም *🧑‍✈️ ሹፌር ይሁኑ* ይጫኑ)።',
-              { parse_mode: 'Markdown', ...mainMenuKeyboard }
+              '⚠️ በመጀመሪያ እንደ ሹፌር ይመዝገቡ (አማራጭ <b>2</b> ወይም <b>🧑‍✈️ ሹፌር ይሁኑ</b> ይጫኑ)።',
+              { parse_mode: 'HTML', ...mainMenuKeyboard }
             );
             return;
           }
-
           const completedTrips = await Booking.find({ status: 'completed' });
           const totalEarnings = completedTrips.reduce(
             (sum, t) => sum + (Number(t.fare) || 0),
             0
           );
-
           await ctx.reply(
-            `📊 *የጉዞ ፖፕለስ የሹፌር መረጃ*\n` +
-              `👤 ስም፡ *${existingDriver.name}*\n` +
-              `🚗 ተሽከርካሪ፡ *${existingDriver.vehicle}*\n` +
-              `🪪 መንጃ ፈቃድ፡ *${existingDriver.licenseNumber || 'አልተገለጸም'}*\n` +
-              `📌 ሁኔታ፡ *${existingDriver.available ? '🟢 Available' : '🔴 Busy'}*\n` +
-              `✅ የተጠናቀቁ ጉዞዎች፡ *${completedTrips.length}*\n` +
-              `💰 ጠቅላላ ገቢ፡ *${totalEarnings} ብር*`,
-            { parse_mode: 'Markdown', ...mainMenuKeyboard }
+            `📊 <b>የጉዞ ፖፕለስ የሹፌር መረጃ</b>\n` +
+              `👤 ስም፡ <b>${escapeHtml(existingDriver.name)}</b>\n` +
+              `🚗 ተሽከርካሪ፡ <b>${escapeHtml(existingDriver.vehicle)}</b>\n` +
+              `🪪 መንጃ ፈቃድ፡ <b>${escapeHtml(existingDriver.licenseNumber || 'አልተገለጸም')}</b>\n` +
+              `📌 ሁኔታ፡ <b>${existingDriver.available ? '🟢 Available' : '🔴 Busy'}</b>\n` +
+              `✅ የተጠናቀቁ ጉዞዎች፡ <b>${completedTrips.length}</b>\n` +
+              `💰 ጠቅላላ ገቢ፡ <b>${totalEarnings} ብር</b>`,
+            { parse_mode: 'HTML', ...mainMenuKeyboard }
           );
           return;
         }
 
         await ctx.reply(
-          '🚖 *ጉዞ ፖፕለስ* — እባክዎ ከታች ያሉትን አዝራሮች ይጠቀሙ ወይም *1*፣ *2*፣ *3*፣ *4* ይምረጡ።',
-          { parse_mode: 'Markdown', ...mainMenuKeyboard }
+          '🚖 <b>ጉዞ ፖፕለስ</b> — እባክዎ ከታች ያሉትን አዝራሮች ይጠቀሙ ወይም <b>1</b>፣ <b>2</b>፣ <b>3</b>፣ <b>4</b> ይምረጡ።',
+          { parse_mode: 'HTML', ...mainMenuKeyboard }
         );
         return;
       }
@@ -329,8 +397,8 @@ if (BOT_TOKEN) {
           pickup: text,
           rideMode: session.rideMode || 'shared',
         });
-        await ctx.reply('🏁 እባክዎ *መድረሻ* ቦታ ያስገቡ (ለምሳሌ፡ ቦሌ):', {
-          parse_mode: 'Markdown',
+        await ctx.reply('🏁 እባክዎ <b>መድረሻ</b> ቦታ ያስገቡ (ለምሳሌ፡ ቦሌ):', {
+          parse_mode: 'HTML',
         });
         return;
       }
@@ -352,15 +420,15 @@ if (BOT_TOKEN) {
         });
 
         await ctx.reply(
-          `✅ *የጉዞ ፖፕለስ ትዕዛዝ ተመዝግቧል!*\n` +
-            `📍 መነሻ፡ *${pickup}*\n` +
-            `🏁 መድረሻ፡ *${destination}*\n` +
-            `💵 ግምታዊ ዋጋ፡ *${estimatedFare} ብር*\n` +
+          `✅ <b>የጉዞ ፖፕለስ ትዕዛዝ ተመዝግቧል!</b>\n` +
+            `📍 መነሻ፡ <b>${escapeHtml(pickup)}</b>\n` +
+            `🏁 መድረሻ፡ <b>${escapeHtml(destination)}</b>\n` +
+            `💵 ግምታዊ ዋጋ፡ <b>${estimatedFare} ብር</b>\n` +
             `🔍 ሹፌር እየተፈለገ ነው...`,
-          { parse_mode: 'Markdown', ...mainMenuKeyboard }
+          { parse_mode: 'HTML', ...mainMenuKeyboard }
         );
 
-        await notifyDriversAndAdmin(booking, passengerName);
+        await notifyBookingToTelegram(booking, passengerName);
         return;
       }
 
@@ -370,8 +438,8 @@ if (BOT_TOKEN) {
           passengerName: session.passengerName,
           plateNumber: text,
         });
-        await ctx.reply('🪪 እባክዎ *የመንጃ ፈቃድ ቁጥር* ያስገቡ (ለምሳሌ፡ DL-123456):', {
-          parse_mode: 'Markdown',
+        await ctx.reply('🪪 እባክዎ <b>የመንጃ ፈቃድ ቁጥር</b> ያስገቡ (ለምሳሌ፡ DL-123456):', {
+          parse_mode: 'HTML',
         });
         return;
       }
@@ -397,22 +465,16 @@ if (BOT_TOKEN) {
         );
 
         await ctx.reply(
-          `✅ *የጉዞ ፖፕለስ የሹፌር ምዝገባ ተሳክቷል!*\n` +
-            `👤 ስም፡ *${driver.name}*\n` +
-            `🚗 ታርጋ፡ *${driver.vehicle}*\n` +
-            `🪪 መንጃ ፈቃድ፡ *${driver.licenseNumber}*\n` +
-            `📌 ሁኔታ፡ *🟢 Available (ዝግጁ)*`,
-          { parse_mode: 'Markdown', ...mainMenuKeyboard }
+          `✅ <b>የጉዞ ፖፕለስ የሹፌር ምዝገባ ተሳክቷል!</b>\n` +
+            `👤 ስም፡ <b>${escapeHtml(driver.name)}</b>\n` +
+            `🚗 ታርጋ፡ <b>${escapeHtml(driver.vehicle)}</b>\n` +
+            `🪪 መንጃ ፈቃድ፡ <b>${escapeHtml(driver.licenseNumber)}</b>\n` +
+            `📌 ሁኔታ፡ <b>🟢 Available (ዝግጁ)</b>`,
+          { parse_mode: 'HTML', ...mainMenuKeyboard }
         );
       }
     } catch (err) {
       console.error('Bot text error:', err);
-      try {
-        await ctx.reply('⚠️ ስህተት አጋጥሟል። እባክዎ */start* ብለው እንደገና ይሞክሩ።', {
-          parse_mode: 'Markdown',
-          ...mainMenuKeyboard,
-        });
-      } catch (_) {}
     }
   });
 
@@ -455,12 +517,13 @@ if (BOT_TOKEN) {
 
       await ctx.answerCbQuery('✅ ጉዞውን ተቀብለዋል!');
       await ctx.editMessageText(
-        `✅ *ጉዞ ተቀብለዋል — ጉዞ ፖፕለስ!*\n` +
-          `🚗 ሹፌር፡ *${driverName}*\n` +
-          `📍 መነሻ፡ *${updated.pickup}*\n` +
-          `🏁 መድረሻ፡ *${updated.dropoff}*\n` +
-          `💵 ዋጋ፡ *${updated.fare} ብር*`,
-        { parse_mode: 'Markdown', ...finishKeyboard }
+        `✅ <b>ጉዞ ተቀብለዋል — ጉዞ ፖፕለስ!</b>\n` +
+          `🚗 ሹፌር፡ <b>${escapeHtml(driverName)}</b>\n` +
+          `📍 መነሻ፡ <b>${escapeHtml(updated.pickup)}</b>\n` +
+          `🏁 መድረሻ፡ <b>${escapeHtml(updated.dropoff)}</b>\n` +
+          `📞 ስልክ፡ <b>${escapeHtml(updated.phone)}</b>\n` +
+          `💵 ዋጋ፡ <b>${updated.fare} ብር</b>`,
+        { parse_mode: 'HTML', ...finishKeyboard }
       );
     } catch (err) {
       console.error('Accept booking error:', err);
@@ -484,20 +547,18 @@ if (BOT_TOKEN) {
       );
 
       if (!completedBooking) {
-        await ctx.answerCbQuery('ℹ️ ይህ ጉዞ ቀድሞ ተጠናቋል።', {
-          show_alert: true,
-        });
+        await ctx.answerCbQuery('ℹ️ ይህ ጉዞ ቀድሞ ተጠናቋል።', { show_alert: true });
         return;
       }
 
-      await ctx.answerCbQuery('🏁 ጉዞ ተጠናቋል! እንደገና Available ሆነዋል።');
+      await ctx.answerCbQuery('🏁 ጉዞ ተጠናቋል!');
       await ctx.editMessageText(
-        `🏁 *ጉዞ ተጠናቋል — ጉዞ ፖፕለስ!*\n` +
-          `📍 መነሻ፡ *${completedBooking.pickup}*\n` +
-          `🏁 መድረሻ፡ *${completedBooking.dropoff}*\n` +
-          `💵 የተመዘገበ ዋጋ፡ *${completedBooking.fare} ብር*\n` +
-          `🟢 ሁኔታዎ ወደ *Available* ተመልሷል።`,
-        { parse_mode: 'Markdown' }
+        `🏁 <b>ጉዞ ተጠናቋል — ጉዞ ፖፕለስ!</b>\n` +
+          `📍 መነሻ፡ <b>${escapeHtml(completedBooking.pickup)}</b>\n` +
+          `🏁 መድረሻ፡ <b>${escapeHtml(completedBooking.dropoff)}</b>\n` +
+          `💵 የተመዘገበ ዋጋ፡ <b>${completedBooking.fare} ብር</b>\n` +
+          `🟢 ሁኔታዎ ወደ <b>Available</b> ተመልሷል።`,
+        { parse_mode: 'HTML' }
       );
     } catch (err) {
       console.error('Complete booking error:', err);
@@ -509,32 +570,20 @@ app.get(['/', '/index.html'], (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
 });
 
-app.get('/api/status', (req, res) => {
-  res.json({
-    ok: true,
-    service: 'guzo-poplus-api',
-    botEnabled: Boolean(BOT_TOKEN),
-    endpoints: [
-      '/health',
-      '/api/rides',
-      '/api/bookings',
-      '/api/bookings/:id/status',
-      '/api/admin/login',
-    ],
-  });
-});
-
-app.get('/health', (req, res) => {
+app.get('/health', async (req, res) => {
   const isConnected = mongoose.connection.readyState === 1 || dbConnected;
+  const admins = await getAdminRecipients();
   res.json({
     ok: true,
     service: 'guzo-poplus-api',
     dbConnected: isConnected,
     botEnabled: Boolean(BOT_TOKEN),
+    adminRecipientsCount: admins.length,
   });
 });
 
-app.post('/api/admin/login', (req, res) => {
+// 1. አስተዳደር መግቢያ -> ወደ ቴሌግራም ማሳወቂያ ይልካል
+app.post('/api/admin/login', async (req, res) => {
   const { password } = req.body || {};
   if (!password || String(password) !== String(ADMIN_PASSWORD)) {
     return res.status(401).json({
@@ -542,9 +591,16 @@ app.post('/api/admin/login', (req, res) => {
       error: 'የተሳሳተ የአስተዳደር ፓስወርድ ነው።',
     });
   }
+
+  await sendAdminTelegram(
+    `🔐 <b>የአስተዳደር ክፍል ተከፍቷል (ጉዞ ፖፕለስ)</b>\n` +
+      `🕒 ሰዓት፡ <b>${escapeHtml(new Date().toLocaleString('en-US', { timeZone: 'Africa/Addis_Ababa' }))}</b>`
+  );
+
   res.status(200).json({ ok: true, message: 'ወደ አስተዳደር ክፍል ገብተዋል።' });
 });
 
+// 2. የጉዞ ጥያቄ -> ወደ ቴሌግራም ይልካል
 app.get('/api/bookings', async (req, res) => {
   try {
     const bookings = await Booking.find().sort({ createdAt: -1 }).limit(50);
@@ -577,7 +633,7 @@ app.post('/api/bookings', async (req, res) => {
       fare,
     });
 
-    await notifyDriversAndAdmin(booking, 'ተሳፋሪ (ድረ-ገጽ)');
+    await notifyBookingToTelegram(booking, 'ተሳፋሪ (ድረ-ገጽ)');
 
     res.status(201).json({
       ok: true,
@@ -624,6 +680,13 @@ app.patch('/api/bookings/:id/status', async (req, res) => {
       });
     }
 
+    await sendAdminTelegram(
+      `🛠️ <b>የአስተዳደር ማሻሻያ — የጉዞ ሁኔታ ተቀይሯል</b>\n` +
+        `📍 መነሻ፡ <b>${escapeHtml(updatedBooking.pickup)}</b>\n` +
+        `🏁 መድረሻ፡ <b>${escapeHtml(updatedBooking.dropoff)}</b>\n` +
+        `📌 አዲስ ሁኔታ፡ <b>${escapeHtml(status)}</b>`
+    );
+
     res.status(200).json({
       ok: true,
       message: `የጉዞ ሁኔታ ወደ ${status} ተቀይሯል።`,
@@ -635,6 +698,7 @@ app.patch('/api/bookings/:id/status', async (req, res) => {
   }
 });
 
+// 3. ሹፌር ምዝገባ -> ወደ ቴሌግራም ይልካል
 app.get('/api/rides', async (req, res) => {
   try {
     const pass = req.query.password || req.headers['x-admin-password'];
@@ -670,6 +734,14 @@ app.post('/api/rides', async (req, res) => {
       vehicle,
     });
 
+    await sendAdminTelegram(
+      `🧑‍✈️ <b>አዲስ ሹፌር ከድረ-ገጽ ተመዝግቧል!</b>\n` +
+        `👤 ስም፡ <b>${escapeHtml(driver.name)}</b>\n` +
+        `📞 ስልክ፡ <b>${escapeHtml(driver.phone)}</b>\n` +
+        `🪪 መንጃ ፈቃድ፡ <b>${escapeHtml(driver.licenseNumber)}</b>\n` +
+        `🚗 ታርጋ/ተሽከርካሪ፡ <b>${escapeHtml(driver.vehicle)}</b>`
+    );
+
     res.status(201).json({
       ok: true,
       message: 'ሹፌር በተሳካ ሁኔታ ተመዝግቧል።',
@@ -695,7 +767,7 @@ connectDB().finally(() => {
 
   if (bot) {
     bot
-      .launch()
+      .launch({ dropPendingUpdates: true })
       .then(() => console.log('Guzo Poplus Telegram bot started'))
       .catch((err) => console.error('Telegram bot launch error:', err.message));
   } else {
