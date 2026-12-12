@@ -112,7 +112,11 @@ function estimateBotFare(pickup, destination, rideMode = 'shared') {
   const cleanDest = (destination || '').trim();
   let fare = 150;
 
-  if (cleanPickup && cleanDest && cleanPickup.toLowerCase() !== cleanDest.toLowerCase()) {
+  if (
+    cleanPickup &&
+    cleanDest &&
+    cleanPickup.toLowerCase() !== cleanDest.toLowerCase()
+  ) {
     const routeFactor = (cleanPickup.length + cleanDest.length) * 6;
     const cappedExtra = Math.min(Math.max(routeFactor, 30), 300);
     fare = Math.round((150 + cappedExtra) / 10) * 10;
@@ -440,6 +444,15 @@ if (BOT_TOKEN) {
         { $set: { available: false } }
       );
 
+      const finishKeyboard = Markup.inlineKeyboard([
+        [
+          Markup.button.callback(
+            '🏁 ጉዞውን ጨርሻለሁ (Complete)',
+            `complete_booking_${bookingId}`
+          ),
+        ],
+      ]);
+
       await ctx.answerCbQuery('✅ ጉዞውን ተቀብለዋል!');
       await ctx.editMessageText(
         `✅ *ጉዞ ተቀብለዋል — ጉዞ ፖፕለስ!*\n` +
@@ -447,10 +460,47 @@ if (BOT_TOKEN) {
           `📍 መነሻ፡ *${updated.pickup}*\n` +
           `🏁 መድረሻ፡ *${updated.dropoff}*\n` +
           `💵 ዋጋ፡ *${updated.fare} ብር*`,
-        { parse_mode: 'Markdown' }
+        { parse_mode: 'Markdown', ...finishKeyboard }
       );
     } catch (err) {
       console.error('Accept booking error:', err);
+    }
+  });
+
+  bot.action(/^complete_booking_(.+)$/, async (ctx) => {
+    try {
+      const bookingId = ctx.match[1];
+      const driverTelegramId = String(ctx.from.id);
+
+      const completedBooking = await Booking.findOneAndUpdate(
+        { _id: bookingId, status: { $in: ['pending', 'assigned'] } },
+        { $set: { status: 'completed' } },
+        { new: true }
+      );
+
+      await RideDriver.findOneAndUpdate(
+        { telegramId: driverTelegramId },
+        { $set: { available: true } }
+      );
+
+      if (!completedBooking) {
+        await ctx.answerCbQuery('ℹ️ ይህ ጉዞ ቀድሞ ተጠናቋል።', {
+          show_alert: true,
+        });
+        return;
+      }
+
+      await ctx.answerCbQuery('🏁 ጉዞ ተጠናቋል! እንደገና Available ሆነዋል።');
+      await ctx.editMessageText(
+        `🏁 *ጉዞ ተጠናቋል — ጉዞ ፖፕለስ!*\n` +
+          `📍 መነሻ፡ *${completedBooking.pickup}*\n` +
+          `🏁 መድረሻ፡ *${completedBooking.dropoff}*\n` +
+          `💵 የተመዘገበ ዋጋ፡ *${completedBooking.fare} ብር*\n` +
+          `🟢 ሁኔታዎ ወደ *Available* ተመልሷል።`,
+        { parse_mode: 'Markdown' }
+      );
+    } catch (err) {
+      console.error('Complete booking error:', err);
     }
   });
 }
@@ -464,7 +514,13 @@ app.get('/api/status', (req, res) => {
     ok: true,
     service: 'guzo-poplus-api',
     botEnabled: Boolean(BOT_TOKEN),
-    endpoints: ['/health', '/api/rides', '/api/bookings', '/api/admin/login'],
+    endpoints: [
+      '/health',
+      '/api/rides',
+      '/api/bookings',
+      '/api/bookings/:id/status',
+      '/api/admin/login',
+    ],
   });
 });
 
@@ -509,6 +565,31 @@ app.post('/api/bookings', async (req, res) => {
         error: 'መነሻ፣ መድረሻ እና ስልክ ቁጥር ማስገባት ግድ ነው።',
       });
     }
+
+    const normalizedType = FARE_RATES[rideType] ? rideType : 'shared';
+    const fare = FARE_RATES[normalizedType];
+
+    const booking = await Booking.create({
+      pickup,
+      dropoff,
+      rideType: normalizedType,
+      phone,
+      fare,
+    });
+
+    await notifyDriversAndAdmin(booking, 'ተሳፋሪ (ድረ-ገጽ)');
+
+    res.status(201).json({
+      ok: true,
+      message: 'የጉዞ ትዕዛዝ በተሳካ ሁኔታ ተመዝግቧል።',
+      booking,
+    });
+  } catch (err) {
+    console.error('POST /api/bookings error:', err);
+    res.status(500).json({ ok: false, error: 'የጉዞ ትዕዛዙን ማስቀመጥ አልተቻለም።' });
+  }
+});
+
 app.patch('/api/bookings/:id/status', async (req, res) => {
   try {
     const { id } = req.params;
@@ -551,30 +632,6 @@ app.patch('/api/bookings/:id/status', async (req, res) => {
   } catch (err) {
     console.error('PATCH /api/bookings/:id/status error:', err);
     res.status(500).json({ ok: false, error: 'የጉዞ ሁኔታን ማዘመን አልተቻለም።' });
-  }
-});
-
-    const normalizedType = FARE_RATES[rideType] ? rideType : 'shared';
-    const fare = FARE_RATES[normalizedType];
-
-    const booking = await Booking.create({
-      pickup,
-      dropoff,
-      rideType: normalizedType,
-      phone,
-      fare,
-    });
-
-    await notifyDriversAndAdmin(booking, 'ተሳፋሪ (ድረ-ገጽ)');
-
-    res.status(201).json({
-      ok: true,
-      message: 'የጉዞ ትዕዛዝ በተሳካ ሁኔታ ተመዝግቧል።',
-      booking,
-    });
-  } catch (err) {
-    console.error('POST /api/bookings error:', err);
-    res.status(500).json({ ok: false, error: 'የጉዞ ትዕዛዙን ማስቀመጥ አልተቻለም።' });
   }
 });
 
