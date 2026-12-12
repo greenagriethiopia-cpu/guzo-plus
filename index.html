@@ -400,6 +400,11 @@
     rideTypeEl.addEventListener('change', () => {
       farePreviewEl.textContent = `${RATES[rideTypeEl.value] || 150} ብር`;
     });
+const res = await fetch(`${window.location.origin}/api/bookings`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ pickup, dropoff, rideType, phone }),
+});
 
     document.querySelectorAll('.tab-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
