@@ -1,3 +1,4 @@
+
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
@@ -6,6 +7,7 @@ const { Telegraf, Markup } = require('telegraf');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const ADMIN_PIN = (process.env.ADMIN_PIN || '1234').trim();
 
 app.use(cors());
 app.use(express.json());
@@ -208,7 +210,6 @@ if (BOT_TOKEN) {
     );
   });
 
-  // ሌላ የሜኑ ጽሑፍ ወይም command ሲላክ እንደ ጉዞ እንዳይመዘገብ መከላከል
   bot.on('text', (ctx) => {
     const txt = (ctx.message.text || '').trim();
     if (txt.startsWith('/') || ALL_MENU_TEXTS.has(txt)) {
@@ -228,7 +229,7 @@ if (BOT_TOKEN) {
   process.once('SIGTERM', () => bot.stop('SIGTERM'));
 }
 
-// --- Health Route ---
+// --- Health & Admin Auth Routes ---
 app.get('/health', async (req, res) => {
   const adminIds = await getAllAdminChatIds();
   res.json({
@@ -238,6 +239,14 @@ app.get('/health', async (req, res) => {
     botEnabled: Boolean(bot),
     adminRecipientsCount: adminIds.length
   });
+});
+
+app.post('/api/admin/verify', (req, res) => {
+  const pin = String((req.body && req.body.pin) || '').trim();
+  if (pin && pin === ADMIN_PIN) {
+    return res.json({ ok: true });
+  }
+  return res.status(401).json({ ok: false, error: 'የተሳሳተ PIN ቁጥር ነው።' });
 });
 
 // --- Bookings Routes ---
@@ -257,7 +266,6 @@ app.post('/api/bookings', async (req, res) => {
       });
     }
 
-    // የሜኑ ጽሑፎች በስህተት እንደ ጉዞ እንዳይገቡ መከላከል
     if (ALL_MENU_TEXTS.has(pickup) || ALL_MENU_TEXTS.has(dropoff)) {
       return res.status(400).json({
         ok: false,
@@ -320,7 +328,6 @@ app.get('/api/bookings', async (req, res) => {
   }
 });
 
-// የጉዞ ሁኔታ ማዘመኛ (pending -> assigned / completed / cancelled)
 app.patch('/api/bookings/:id/status', async (req, res) => {
   try {
     const { id } = req.params;
@@ -435,7 +442,6 @@ app.get('/api/drivers', async (req, res) => {
   }
 });
 
-// የሹፌር ሁኔታ ማዘመኛ (available / busy / approved)
 app.patch('/api/drivers/:id/status', async (req, res) => {
   try {
     const { id } = req.params;
