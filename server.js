@@ -56,7 +56,15 @@ const memoryAdminChats = new Set();
 
 if (MONGO_URI) {
   mongoose.connect(MONGO_URI)
-    .then(() => {
+    .then(() => {mongoose.connection.once('open', async () => {
+  try {
+    await mongoose.connection.collection('drivers').dropIndex('telegramId_1');
+    console.log('Dropped old telegramId_1 index');
+  } catch (e) {
+    // Index ቀድሞ ጠፍቶ ከሆነ ችግር የለውም
+  }
+});
+
       dbConnected = true;
       console.log('MongoDB connected');
     })
