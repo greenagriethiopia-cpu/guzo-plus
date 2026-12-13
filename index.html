@@ -84,8 +84,17 @@
     }
     .st-pending { background: #fef3c7; color: #92400e; }
     .st-assigned { background: #dbeafe; color: #1e40af; }
-    .st-completed { background: #dcfce7; color: #166534; }
-    .st-cancelled { background: #fee2e2; color: #991b1b; }
+    .st-completed, .st-available, .st-approved { background: #dcfce7; color: #166534; }
+    .st-cancelled, .st-busy { background: #fee2e2; color: #991b1b; }
+
+    .contact-row { display: flex; gap: 6px; margin-top: 7px; flex-wrap: wrap; }
+    .contact-link {
+      display: inline-block; text-decoration: none; padding: 6px 10px;
+      border-radius: 8px; font-size: 0.78rem; font-weight: 700;
+      background: #e2e8f0; color: #0f172a;
+    }
+    .contact-link.call { background: #dcfce7; color: #166534; }
+    .contact-link.sms { background: #dbeafe; color: #1e40af; }
 
     .dispatch-controls {
       margin-top: 9px; padding-top: 9px; border-top: 1px dashed #cbd5e1;
@@ -96,9 +105,9 @@
       border: none; border-radius: 9px; padding: 8px 6px;
       font-size: 0.78rem; font-weight: 700; cursor: pointer; color: #fff;
     }
-    .btn-assign { background: #1d4ed8; }
-    .btn-complete { background: #15803d; }
-    .btn-cancel { background: #b91c1c; }
+    .btn-assign, .btn-available { background: #1d4ed8; }
+    .btn-complete, .btn-approved { background: #15803d; }
+    .btn-cancel, .btn-busy { background: #b91c1c; }
   </style>
 </head>
 <body>
@@ -207,7 +216,6 @@
 
 <script>
   const API_BASE = window.location.origin;
-  let cachedDrivers = [];
 
   function switchTab(tab) {
     ['book', 'driver', 'admin'].forEach(t => {
@@ -232,10 +240,17 @@
     return String(str || '').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
 
+  function cleanPhone(raw) {
+    return String(raw || '').replace(/[^0-9+]/g, '');
+  }
+
   function statusClass(st) {
     const s = (st || 'pending').toLowerCase();
     if (s === 'assigned') return 'status-pill st-assigned';
     if (s === 'completed') return 'status-pill st-completed';
+    if (s === 'available') return 'status-pill st-available';
+    if (s === 'approved') return 'status-pill st-approved';
+    if (s === 'busy') return 'status-pill st-busy';
     if (s === 'cancelled') return 'status-pill st-cancelled';
     return 'status-pill st-pending';
   }
@@ -367,6 +382,25 @@
     }
   }
 
+  async function updateDriverStatus(driverId, newStatus) {
+    try {
+      const res = await fetch(`${API_BASE}/api/drivers/${encodeURIComponent(driverId)}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: newStatus })
+      });
+      const data = await res.json();
+      if (res.ok && data.ok !== false) {
+        showAlert('adminActionAlert', `✅ የሹፌር ሁኔታ ወደ "${newStatus}" ተቀይሯል!`, 'success');
+        await loadAdminData();
+      } else {
+        showAlert('adminActionAlert', '❌ የሹፌር ሁኔታ ማዘመን አልተቻለም: ' + (data.error || res.status), 'error');
+      }
+    } catch (err) {
+      showAlert('adminActionAlert', '❌ የኔትወርክ ስህተት: ' + err.message, 'error');
+    }
+  }
+
   async function loadAdminData() {
     const pin = document.getElementById('adminPin').value.trim();
     if (pin !== '1234') {
@@ -386,7 +420,6 @@
 
       const bookings = Array.isArray(bData) ? bData : (bData.bookings || []);
       const drivers = Array.isArray(dData) ? dData : (dData.drivers || []);
-      cachedDrivers = drivers;
 
       const driverOptionsHtml = ['<option value="">-- ሹፌር ይምረጡ --</option>']
         .concat(drivers.map(d => {
@@ -399,12 +432,20 @@
         ? bookings.slice(0, 30).map(b => {
             const id = b._id || '';
             const st = b.status || 'pending';
+            const rawPhone = cleanPhone(b.phone);
+            const smsBody = encodeURIComponent(`ጉዞ ፖፕለስ: የእርስዎ ጉዞ (${b.pickup || ''} -> ${b.dropoff || ''}) ሁኔታ ${st} ነው።`);
             return `
               <div class="admin-item">
                 <strong>${escapeAttr(b.pickup || '-')} ➝ ${escapeAttr(b.dropoff || '-')}</strong>
                 <span class="${statusClass(st)}">${escapeAttr(st)}</span><br/>
                 ስልክ: ${escapeAttr(b.phone || '-')} | አይነት: ${escapeAttr(b.rideType || '-')} | ዋጋ: ${b.price || 150} ብር
                 ${b.assignedDriver ? `<br/>🚗 የተመደበ ሹፌር: <b>${escapeAttr(b.assignedDriver)}</b>` : ''}
+                ${rawPhone ? `
+                  <div class="contact-row">
+                    <a class="contact-link call" href="tel:${escapeAttr(rawPhone)}">📞 ይደውሉ</a>
+                    <a class="contact-link sms" href="sms:${escapeAttr(rawPhone)}?body=${smsBody}">💬 SMS ይላኩ</a>
+                  </div>
+                ` : ''}
                 ${id ? `
                   <div class="dispatch-controls">
                     <select id="driver-select-${escapeAttr(id)}">${driverOptionsHtml}</select>
@@ -421,12 +462,33 @@
         : '<p style="font-size:0.85rem;color:#64748b;">ምንም የተመዘገበ ጉዞ የለም።</p>';
 
       document.getElementById('adminDriversList').innerHTML = drivers.length
-        ? drivers.slice(0, 30).map(d => `
-            <div class="admin-item">
-              <strong>${escapeAttr(d.name || '-')}</strong> (${escapeAttr(d.plateNumber || '-')})<br/>
-              ስልክ: ${escapeAttr(d.phone || '-')} | ፈቃድ: ${escapeAttr(d.licenseNumber || '-')} | ሁኔታ: <b>${escapeAttr(d.status || 'available')}</b>
-            </div>
-          `).join('')
+        ? drivers.slice(0, 30).map(d => {
+            const id = d._id || '';
+            const st = d.status || 'available';
+            const rawPhone = cleanPhone(d.phone);
+            return `
+              <div class="admin-item">
+                <strong>${escapeAttr(d.name || '-')}</strong> (${escapeAttr(d.plateNumber || '-')})
+                <span class="${statusClass(st)}">${escapeAttr(st)}</span><br/>
+                ስልክ: ${escapeAttr(d.phone || '-')} | ፈቃድ: ${escapeAttr(d.licenseNumber || '-')}
+                ${d.carModel ? ` | መኪና: ${escapeAttr(d.carModel)}` : ''}
+                ${rawPhone ? `
+                  <div class="contact-row">
+                    <a class="contact-link call" href="tel:${escapeAttr(rawPhone)}">📞 ሹፌር ይደውሉ</a>
+                  </div>
+                ` : ''}
+                ${id ? `
+                  <div class="dispatch-controls">
+                    <div class="action-row">
+                      <button type="button" class="mini-btn btn-available" onclick="updateDriverStatus('${escapeAttr(id)}', 'available')">🟢 ዝግጁ (Available)</button>
+                      <button type="button" class="mini-btn btn-busy" onclick="updateDriverStatus('${escapeAttr(id)}', 'busy')">🔴 ስራ ላይ (Busy)</button>
+                      <button type="button" class="mini-btn btn-approved" onclick="updateDriverStatus('${escapeAttr(id)}', 'approved')">✅ ጸድቋል</button>
+                    </div>
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }).join('')
         : '<p style="font-size:0.85rem;color:#64748b;">ምንም የተመዘገበ ሹፌር የለም።</p>';
     } catch (e) {
       showAlert('adminAlert', '❌ የአስተዳደር መረጃ መጫን አልተቻለም: ' + e.message, 'error');
