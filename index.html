@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" href="/icon-512x512.png" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-    body { background: #f3f5f8; color: #1b2638; padding-bottom: 40px; }
+    body { background: #f3f5f8; color: #1b2638; padding-bottom: 48px; }
     header {
       background: #0f2537; color: #fff; padding: 14px 16px;
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -25,6 +25,23 @@
     }
     .status-badge.ok { background: #14532d; color: #bbf7d0; }
     .status-badge.err { background: #7f1d1d; color: #fecaca; }
+
+    /* በስክሪን ላይ የሚታይ ማሳወቂያ (Screen Toast Banner) */
+    #screenToast {
+      position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+      width: calc(100% - 24px); max-width: 496px; z-index: 9999;
+      display: none; align-items: flex-start; justify-content: space-between; gap: 10px;
+      padding: 13px 14px; border-radius: 14px; font-size: 0.9rem; font-weight: 700;
+      line-height: 1.4; box-shadow: 0 10px 25px rgba(15, 37, 55, 0.25);
+    }
+    #screenToast.show { display: flex; }
+    #screenToast.success { background: #14532d; color: #dcfce7; border: 1.5px solid #4ade80; }
+    #screenToast.error { background: #7f1d1d; color: #fee2e2; border: 1.5px solid #f87171; }
+    #screenToast.info { background: #0f2537; color: #f8fafc; border: 1.5px solid #38bdf8; }
+    #screenToast button {
+      background: transparent; border: none; color: inherit; font-size: 1.05rem;
+      font-weight: 800; cursor: pointer; padding: 0 4px; line-height: 1;
+    }
 
     .container { max-width: 520px; margin: 16px auto; padding: 0 12px; }
     .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
@@ -50,10 +67,11 @@
 
     .price-box {
       background: #fff7ed; border: 1.5px dashed #f97316; border-radius: 12px;
-      padding: 11px 13px; display: flex; justify-content: space-between;
-      align-items: center; margin: 12px 0; font-weight: 700;
+      padding: 12px 13px; margin: 12px 0; font-weight: 700;
     }
-    .price-box span:last-child { color: #ea580c; font-size: 1.02rem; }
+    .price-top { display: flex; justify-content: space-between; align-items: center; }
+    .price-top span:last-child { color: #ea580c; font-size: 1.08rem; }
+    .price-note { font-size: 0.76rem; color: #7c2d12; font-weight: 600; margin-top: 4px; }
 
     .submit-btn {
       width: 100%; background: #ea580c; color: #fff; border: none;
@@ -112,6 +130,12 @@
 </head>
 <body>
 
+<!-- በስክሪን ላይ የሚታይ ማሳወቂያ -->
+<div id="screenToast" role="alert" aria-live="polite">
+  <span id="screenToastText"></span>
+  <button type="button" aria-label="ዝጋ" onclick="hideScreenToast()">✕</button>
+</div>
+
 <header>
   <div class="brand">
     <img src="/icon-512x512.png" alt="Guzo Poplus" />
@@ -136,18 +160,32 @@
     <form id="bookingForm">
       <div class="form-group">
         <label for="pickup">መነሻ ቦታ</label>
-        <input type="text" id="pickup" placeholder="ለምሳሌ፡ ጎተራ" required />
+        <input type="text" id="pickup" list="addisLocations" placeholder="ለምሳሌ፡ ጎተራ" oninput="updatePrice()" required />
       </div>
       <div class="form-group">
         <label for="dropoff">መድረሻ ቦታ</label>
-        <input type="text" id="dropoff" placeholder="ለምሳሌ፡ ቦሌ" required />
+        <input type="text" id="dropoff" list="addisLocations" placeholder="ለምሳሌ፡ ቦሌ" oninput="updatePrice()" required />
       </div>
+      <datalist id="addisLocations">
+        <option value="ጎተራ"></option>
+        <option value="ቦሌ"></option>
+        <option value="መርካቶ"></option>
+        <option value="ፒያሳ"></option>
+        <option value="ሜክሲኮ"></option>
+        <option value="ካዛንቺስ"></option>
+        <option value="4 ኪሎ"></option>
+        <option value="6 ኪሎ"></option>
+        <option value="አያት"></option>
+        <option value="CMC"></option>
+        <option value="ሳሪስ"></option>
+        <option value="ለቡ"></option>
+      </datalist>
       <div class="form-group">
         <label for="rideType">የጉዞ አይነት</label>
         <select id="rideType" onchange="updatePrice()">
-          <option value="የጋራ ጉዞ" data-price="150">የጋራ ጉዞ — 150 ብር</option>
-          <option value="የግል ጉዞ" data-price="350">የግል ጉዞ — 350 ብር</option>
-          <option value="የቤተሰብ / ቫን" data-price="600">የቤተሰብ / ቫን — 600 ብር</option>
+          <option value="የጋራ ጉዞ" data-base="150" data-mult="1">የጋራ ጉዞ (መነሻ 150 ብር)</option>
+          <option value="የግል ጉዞ" data-base="350" data-mult="1.5">የግል ጉዞ (መነሻ 350 ብር)</option>
+          <option value="የቤተሰብ / ቫን" data-base="600" data-mult="2">የቤተሰብ / ቫን (መነሻ 600 ብር)</option>
         </select>
       </div>
       <div class="form-group">
@@ -155,8 +193,11 @@
         <input type="tel" id="passengerPhone" placeholder="09XXXXXXXX" required />
       </div>
       <div class="price-box">
-        <span>የሚከፈል ዋጋ:</span>
-        <span id="priceDisplay">150 ብር</span>
+        <div class="price-top">
+          <span>የሚከፈል ዋጋ:</span>
+          <span id="priceDisplay">150 ብር</span>
+        </div>
+        <div id="priceNote" class="price-note">መሠረታዊ የከተማ ታሪፍ</div>
       </div>
       <button type="submit" id="bookBtn" class="submit-btn">ጉዞ ይዘዙ</button>
       <div id="bookAlert" class="alert"></div>
@@ -198,7 +239,7 @@
     <div id="adminLoginBox">
       <div class="form-group">
         <label for="adminPin">የአስተዳዳሪ ሚስጥር ቁጥር (PIN)</label>
-        <input type="password" id="adminPin" placeholder="1234" />
+        <input type="password" id="adminPin" placeholder="PIN ያስገቡ" />
       </div>
       <button type="button" id="adminBtn" class="submit-btn secondary" onclick="loadAdminData()">ግባ እና ዝርዝር አሳይ</button>
       <div id="adminAlert" class="alert"></div>
@@ -216,18 +257,89 @@
 
 <script>
   const API_BASE = window.location.origin;
+  let toastTimer = null;
+
+  // በስክሪን ላይ የሚታይ ማሳወቂያ
+  function showScreenToast(msg, type = 'info', durationMs = 4500) {
+    const toast = document.getElementById('screenToast');
+    const textEl = document.getElementById('screenToastText');
+    if (!toast || !textEl) return;
+
+    textEl.textContent = msg;
+    toast.className = 'show ' + type;
+
+    if (toastTimer) clearTimeout(toastTimer);
+    if (durationMs > 0) {
+      toastTimer = setTimeout(() => {
+        hideScreenToast();
+      }, durationMs);
+    }
+  }
+
+  function hideScreenToast() {
+    const toast = document.getElementById('screenToast');
+    if (toast) toast.className = '';
+    if (toastTimer) clearTimeout(toastTimer);
+  }
+
+  // የአዲስ አበባ የመስመር ታሪፍ ስሌት
+  const ROUTE_SURCHARGE = {
+    'ጎተራ-ቦሌ': 80,
+    'ቦሌ-ጎተራ': 80,
+    'መርካቶ-ቦሌ': 120,
+    'ቦሌ-መርካቶ': 120,
+    'ጎተራ-መርካቶ': 90,
+    'መርካቶ-ጎተራ': 90,
+    'ፒያሳ-ቦሌ': 100,
+    'ቦሌ-ፒያሳ': 100,
+    '4 ኪሎ-ቦሌ': 90,
+    'ቦሌ-4 ኪሎ': 90,
+    'ሜክሲኮ-ቦሌ': 70,
+    'ቦሌ-ሜክሲኮ': 70
+  };
+
+  function calculateFare() {
+    const sel = document.getElementById('rideType');
+    const opt = sel.options[sel.selectedIndex];
+    const basePrice = Number(opt.getAttribute('data-base') || 150);
+    const mult = Number(opt.getAttribute('data-mult') || 1);
+
+    const p = document.getElementById('pickup').value.trim().toLowerCase();
+    const d = document.getElementById('dropoff').value.trim().toLowerCase();
+
+    let extra = 0;
+    let routeMatched = false;
+
+    if (p && d && p !== d) {
+      const key = `${p}-${d}`;
+      if (ROUTE_SURCHARGE[key] !== undefined) {
+        extra = Math.round(ROUTE_SURCHARGE[key] * mult);
+        routeMatched = true;
+      } else {
+        extra = Math.round(40 * mult);
+        routeMatched = true;
+      }
+    }
+
+    const total = basePrice + extra;
+    const note = routeMatched
+      ? `መስመር (${document.getElementById('pickup').value.trim()} ➝ ${document.getElementById('dropoff').value.trim()}) ተካቷል`
+      : 'መሠረታዊ የከተማ ታሪፍ';
+
+    return { total, note };
+  }
+
+  function updatePrice() {
+    const { total, note } = calculateFare();
+    document.getElementById('priceDisplay').textContent = total + ' ብር';
+    document.getElementById('priceNote').textContent = note;
+  }
 
   function switchTab(tab) {
     ['book', 'driver', 'admin'].forEach(t => {
       document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
       document.getElementById('btn-tab-' + t).classList.toggle('active', t === tab);
     });
-  }
-
-  function updatePrice() {
-    const sel = document.getElementById('rideType');
-    const price = sel.options[sel.selectedIndex].getAttribute('data-price') || '150';
-    document.getElementById('priceDisplay').textContent = price + ' ብር';
   }
 
   function showAlert(id, msg, type) {
@@ -279,11 +391,12 @@
     btn.textContent = 'በመላክ ላይ...';
 
     const sel = document.getElementById('rideType');
+    const { total } = calculateFare();
     const payload = {
       pickup: document.getElementById('pickup').value.trim(),
       dropoff: document.getElementById('dropoff').value.trim(),
       rideType: sel.value,
-      price: Number(sel.options[sel.selectedIndex].getAttribute('data-price') || 150),
+      price: total,
       phone: document.getElementById('passengerPhone').value.trim(),
       source: 'web'
     };
@@ -299,14 +412,20 @@
       try { data = JSON.parse(text); } catch (_) {}
 
       if (res.ok && data.ok !== false) {
-        showAlert('bookAlert', '✅ የጉዞ ትዕዛዝዎ በተሳካ ሁኔታ ተልኳል! ወደ ቴሌግራምም ደርሷል።', 'success');
+        const okMsg = `✅ የጉዞ ትዕዛዝዎ (${total} ብር) በተሳካ ሁኔታ ተልኳል!`;
+        showAlert('bookAlert', okMsg + ' ወደ ቴሌግራምም ደርሷል።', 'success');
+        showScreenToast(okMsg, 'success');
         document.getElementById('bookingForm').reset();
         updatePrice();
       } else {
-        showAlert('bookAlert', `❌ ስህተት (${res.status}): ` + (data.error || text || 'ትዕዛዙ አልተላከም'), 'error');
+        const errMsg = `❌ ስህተት (${res.status}): ` + (data.error || text || 'ትዕዛዙ አልተላከም');
+        showAlert('bookAlert', errMsg, 'error');
+        showScreenToast(errMsg, 'error');
       }
     } catch (err) {
-      showAlert('bookAlert', '❌ የኔትወርክ ስህተት: ' + err.message, 'error');
+      const netMsg = '❌ የኔትወርክ ስህተት: ' + err.message;
+      showAlert('bookAlert', netMsg, 'error');
+      showScreenToast(netMsg, 'error');
     } finally {
       btn.disabled = false;
       btn.textContent = 'ጉዞ ይዘዙ';
@@ -339,13 +458,19 @@
       try { data = JSON.parse(text); } catch (_) {}
 
       if (res.ok && data.ok !== false) {
-        showAlert('driverAlert', '✅ የሹፌር ምዝገባዎ ተሳክቷል! ወደ ቴሌግራምም ተልኳል።', 'success');
+        const okMsg = '✅ የሹፌር ምዝገባዎ ተሳክቷል! ወደ ቴሌግራምም ተልኳል።';
+        showAlert('driverAlert', okMsg, 'success');
+        showScreenToast(okMsg, 'success');
         document.getElementById('driverForm').reset();
       } else {
-        showAlert('driverAlert', `❌ ስህተት (${res.status}): ` + (data.error || text || 'ምዝገባው አልተሳካም'), 'error');
+        const errMsg = `❌ ስህተት (${res.status}): ` + (data.error || text || 'ምዝገባው አልተሳካም');
+        showAlert('driverAlert', errMsg, 'error');
+        showScreenToast(errMsg, 'error');
       }
     } catch (err) {
-      showAlert('driverAlert', '❌ የኔትወርክ ስህተት: ' + err.message, 'error');
+      const netMsg = '❌ የኔትወርክ ስህተት: ' + err.message;
+      showAlert('driverAlert', netMsg, 'error');
+      showScreenToast(netMsg, 'error');
     } finally {
       btn.disabled = false;
       btn.textContent = 'ሹፌር ይመዝገቡ';
@@ -357,7 +482,9 @@
     const chosenDriver = selectEl ? selectEl.value.trim() : '';
 
     if (newStatus === 'assigned' && !chosenDriver) {
-      showAlert('adminActionAlert', '❌ እባክዎ ሹፌር መመደብ (assigned) ከማለትዎ በፊት ከዝርዝሩ ሹፌር ይምረጡ።', 'error');
+      const msg = '❌ እባክዎ ሹፌር መመደብ (assigned) ከማለትዎ በፊት ከዝርዝሩ ሹፌር ይምረጡ።';
+      showAlert('adminActionAlert', msg, 'error');
+      showScreenToast(msg, 'error');
       return;
     }
 
@@ -372,13 +499,19 @@
       });
       const data = await res.json();
       if (res.ok && data.ok !== false) {
-        showAlert('adminActionAlert', `✅ የጉዞ ሁኔታ ወደ "${newStatus}" ተቀይሯል!`, 'success');
+        const msg = `✅ የጉዞ ሁኔታ ወደ "${newStatus}" ተቀይሯል!`;
+        showAlert('adminActionAlert', msg, 'success');
+        showScreenToast(msg, 'success');
         await loadAdminData();
       } else {
-        showAlert('adminActionAlert', '❌ ማዘመን አልተቻለም: ' + (data.error || res.status), 'error');
+        const msg = '❌ ማዘመን አልተቻለም: ' + (data.error || res.status);
+        showAlert('adminActionAlert', msg, 'error');
+        showScreenToast(msg, 'error');
       }
     } catch (err) {
-      showAlert('adminActionAlert', '❌ የኔትወርክ ስህተት: ' + err.message, 'error');
+      const msg = '❌ የኔትወርክ ስህተት: ' + err.message;
+      showAlert('adminActionAlert', msg, 'error');
+      showScreenToast(msg, 'error');
     }
   }
 
@@ -391,26 +524,49 @@
       });
       const data = await res.json();
       if (res.ok && data.ok !== false) {
-        showAlert('adminActionAlert', `✅ የሹፌር ሁኔታ ወደ "${newStatus}" ተቀይሯል!`, 'success');
+        const msg = `✅ የሹፌር ሁኔታ ወደ "${newStatus}" ተቀይሯል!`;
+        showAlert('adminActionAlert', msg, 'success');
+        showScreenToast(msg, 'success');
         await loadAdminData();
       } else {
-        showAlert('adminActionAlert', '❌ የሹፌር ሁኔታ ማዘመን አልተቻለም: ' + (data.error || res.status), 'error');
+        const msg = '❌ የሹፌር ሁኔታ ማዘመን አልተቻለም: ' + (data.error || res.status);
+        showAlert('adminActionAlert', msg, 'error');
+        showScreenToast(msg, 'error');
       }
     } catch (err) {
-      showAlert('adminActionAlert', '❌ የኔትወርክ ስህተት: ' + err.message, 'error');
+      const msg = '❌ የኔትወርክ ስህተት: ' + err.message;
+      showAlert('adminActionAlert', msg, 'error');
+      showScreenToast(msg, 'error');
     }
   }
 
   async function loadAdminData() {
     const pin = document.getElementById('adminPin').value.trim();
-    if (pin !== '1234') {
-      showAlert('adminAlert', '❌ የተሳሳተ PIN ቁጥር ነው (ትክክለኛው 1234 ነው)።', 'error');
+    if (!pin) {
+      const msg = '❌ እባክዎ የአስተዳዳሪ PIN ቁጥር ያስገቡ።';
+      showAlert('adminAlert', msg, 'error');
+      showScreenToast(msg, 'error');
       return;
     }
-    document.getElementById('adminAlert').className = 'alert';
-    document.getElementById('adminDashboard').classList.remove('hidden');
 
     try {
+      const authRes = await fetch(`${API_BASE}/api/admin/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin })
+      });
+      const authData = await authRes.json();
+      if (!authRes.ok || !authData.ok) {
+        const msg = '❌ የተሳሳተ PIN ቁጥር ነው።';
+        showAlert('adminAlert', msg, 'error');
+        showScreenToast(msg, 'error');
+        document.getElementById('adminDashboard').classList.add('hidden');
+        return;
+      }
+
+      document.getElementById('adminAlert').className = 'alert';
+      document.getElementById('adminDashboard').classList.remove('hidden');
+
       const [bRes, dRes] = await Promise.all([
         fetch(`${API_BASE}/api/bookings?_=${Date.now()}`, { cache: 'no-store' }),
         fetch(`${API_BASE}/api/drivers?_=${Date.now()}`, { cache: 'no-store' })
@@ -490,12 +646,16 @@
             `;
           }).join('')
         : '<p style="font-size:0.85rem;color:#64748b;">ምንም የተመዘገበ ሹፌር የለም።</p>';
+
+      showScreenToast('✅ የአስተዳዳሪ ዝርዝር ተዘምኗል።', 'info', 2500);
     } catch (e) {
-      showAlert('adminAlert', '❌ የአስተዳደር መረጃ መጫን አልተቻለም: ' + e.message, 'error');
+      const msg = '❌ የአስተዳደር መረጃ መጫን አልተቻለም: ' + e.message;
+      showAlert('adminAlert', msg, 'error');
+      showScreenToast(msg, 'error');
     }
   }
 
-    if ('serviceWorker' in navigator) {
+  if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('/sw.js')
         .then((reg) => console.log('PWA Service Worker registered:', reg.scope))
@@ -503,7 +663,7 @@
     });
   }
 
-
+  updatePrice();
   checkHealth();
 </script>
 </body>
