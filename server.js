@@ -46,7 +46,7 @@ const Booking = mongoose.models.Booking || mongoose.model('Booking', bookingSche
 const Driver = mongoose.models.Driver || mongoose.model('Driver', driverSchema);
 const AdminRecipient = mongoose.models.AdminRecipient || mongoose.model('AdminRecipient', adminRecipientSchema);
 
-const MONGO_URI = process.env.MONGO_URI || process.env.MONGODB_URI || '';
+const MONGO_URI = (process.env.MONGO_URI || process.env.MONGODB_URI || '').trim();
 let dbConnected = false;
 
 // Fallback in-memory storage if MongoDB is temporarily disconnected
@@ -56,17 +56,15 @@ const memoryAdminChats = new Set();
 
 if (MONGO_URI) {
   mongoose.connect(MONGO_URI)
-    .then(() => {mongoose.connection.once('open', async () => {
-  try {
-    await mongoose.connection.collection('drivers').dropIndex('telegramId_1');
-    console.log('Dropped old telegramId_1 index');
-  } catch (e) {
-    // Index ቀድሞ ጠፍቶ ከሆነ ችግር የለውም
-  }
-});
-
+    .then(async () => {
       dbConnected = true;
       console.log('MongoDB connected');
+      try {
+        await mongoose.connection.db.collection('drivers').dropIndex('telegramId_1');
+        console.log('Dropped old telegramId_1 index successfully');
+      } catch (e) {
+        console.log('dropIndex note:', e.message);
+      }
     })
     .catch((err) => {
       dbConnected = false;
