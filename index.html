@@ -259,7 +259,6 @@
   const API_BASE = window.location.origin;
   let toastTimer = null;
 
-  // በስክሪን ላይ የሚታይ ማሳወቂያ
   function showScreenToast(msg, type = 'info', durationMs = 4500) {
     const toast = document.getElementById('screenToast');
     const textEl = document.getElementById('screenToastText');
@@ -282,7 +281,6 @@
     if (toastTimer) clearTimeout(toastTimer);
   }
 
-  // የአዲስ አበባ የመስመር ታሪፍ ስሌት
   const ROUTE_SURCHARGE = {
     'ጎተራ-ቦሌ': 80,
     'ቦሌ-ጎተራ': 80,
