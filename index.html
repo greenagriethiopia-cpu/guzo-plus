@@ -11,78 +11,72 @@
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
     body { background: #f3f5f8; color: #1b2638; padding-bottom: 40px; }
     header {
-      background: #0f2537; color: #fff; padding: 16px 20px;
-      display: flex; align-items: center; justify-content: space-between;
+      background: #0f2537; color: #fff; padding: 14px 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
       box-shadow: 0 2px 8px rgba(0,0,0,0.15);
     }
-    .brand { display: flex; align-items: center; gap: 12px; }
-    .brand img { width: 42px; height: 42px; border-radius: 10px; object-fit: cover; background: #fff; }
-    .brand h1 { font-size: 1.2rem; font-weight: 700; }
-    .brand p { font-size: 0.78rem; color: #cbd5e1; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand img { width: 40px; height: 40px; border-radius: 10px; object-fit: cover; background: #fff; }
+    .brand h1 { font-size: 1.15rem; font-weight: 700; }
+    .brand p { font-size: 0.75rem; color: #cbd5e1; }
     .status-badge {
-      background: #1e3a52; color: #e2e8f0; padding: 6px 12px;
-      border-radius: 999px; font-size: 0.78rem; font-weight: 600;
+      background: #1e3a52; color: #e2e8f0; padding: 6px 10px;
+      border-radius: 999px; font-size: 0.75rem; font-weight: 700; white-space: nowrap;
     }
     .status-badge.ok { background: #14532d; color: #bbf7d0; }
     .status-badge.err { background: #7f1d1d; color: #fecaca; }
 
-    .container { max-width: 480px; margin: 18px auto; padding: 0 14px; }
-    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+    .container { max-width: 480px; margin: 16px auto; padding: 0 12px; }
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
     .tab-btn {
-      background: #fff; border: 1px solid #dce2ea; border-radius: 14px;
-      padding: 12px 8px; font-size: 0.9rem; font-weight: 700; color: #1b2638;
-      cursor: pointer; text-align: center; transition: 0.2s;
+      background: #fff; border: 1.5px solid #dce2ea; border-radius: 14px;
+      padding: 11px 6px; font-size: 0.85rem; font-weight: 700; color: #1b2638;
+      cursor: pointer; text-align: center;
     }
     .tab-btn.active { background: #0f2537; color: #fff; border-color: #0f2537; }
 
     .card {
-      background: #fff; border-radius: 18px; padding: 20px;
+      background: #fff; border-radius: 18px; padding: 18px;
       box-shadow: 0 4px 16px rgba(15, 37, 55, 0.07);
     }
-    .card h2 { font-size: 1.15rem; margin-bottom: 16px; color: #0f2537; }
-    .form-group { margin-bottom: 14px; }
-    label { display: block; font-size: 0.88rem; font-weight: 700; margin-bottom: 6px; color: #334155; }
+    .card h2 { font-size: 1.1rem; margin-bottom: 14px; color: #0f2537; }
+    .form-group { margin-bottom: 12px; }
+    label { display: block; font-size: 0.86rem; font-weight: 700; margin-bottom: 5px; color: #334155; }
     input, select {
-      width: 100%; padding: 13px 14px; border: 1.5px solid #cbd5e1;
-      border-radius: 12px; font-size: 0.98rem; background: #f8fafc; color: #0f172a;
+      width: 100%; padding: 12px 13px; border: 1.5px solid #cbd5e1;
+      border-radius: 12px; font-size: 0.96rem; background: #f8fafc; color: #0f172a;
     }
     input:focus, select:focus { outline: none; border-color: #0f2537; background: #fff; }
 
     .price-box {
       background: #fff7ed; border: 1.5px dashed #f97316; border-radius: 12px;
-      padding: 12px 14px; display: flex; justify-content: space-between;
-      align-items: center; margin: 14px 0; font-weight: 700;
+      padding: 11px 13px; display: flex; justify-content: space-between;
+      align-items: center; margin: 12px 0; font-weight: 700;
     }
-    .price-box span:last-child { color: #ea580c; font-size: 1.05rem; }
+    .price-box span:last-child { color: #ea580c; font-size: 1.02rem; }
 
     .submit-btn {
       width: 100%; background: #ea580c; color: #fff; border: none;
-      border-radius: 14px; padding: 15px; font-size: 1.05rem; font-weight: 700;
-      cursor: pointer; transition: 0.2s;
+      border-radius: 14px; padding: 14px; font-size: 1rem; font-weight: 700;
+      cursor: pointer;
     }
     .submit-btn:disabled { opacity: 0.6; cursor: not-allowed; }
     .submit-btn.secondary { background: #0f2537; }
 
     .alert {
-      margin-top: 14px; padding: 12px 14px; border-radius: 12px;
-      font-size: 0.9rem; font-weight: 600; display: none; line-height: 1.45;
+      margin-top: 12px; padding: 11px 13px; border-radius: 12px;
+      font-size: 0.88rem; font-weight: 600; display: none; line-height: 1.45;
+      word-break: break-word;
     }
     .alert.success { display: block; background: #dcfce7; color: #166534; border: 1px solid #86efac; }
     .alert.error { display: block; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
 
     .hidden { display: none; }
     .admin-item {
-      border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px;
-      margin-bottom: 10px; background: #f8fafc; font-size: 0.88rem;
+      border: 1px solid #e2e8f0; border-radius: 12px; padding: 11px;
+      margin-bottom: 9px; background: #f8fafc; font-size: 0.86rem; line-height: 1.4;
     }
     .admin-item strong { color: #0f2537; }
-    .admin-actions { display: flex; gap: 8px; margin-top: 8px; }
-    .mini-btn {
-      padding: 6px 10px; border-radius: 8px; border: none;
-      font-size: 0.8rem; font-weight: 700; cursor: pointer; color: #fff;
-    }
-    .btn-green { background: #16a34a; }
-    .btn-red { background: #dc2626; }
   </style>
 </head>
 <body>
@@ -100,25 +94,25 @@
 
 <div class="container">
   <div class="tabs">
-    <button type="button" class="tab-btn active" onclick="switchTab('book', this)">🚖 ጉዞ ይዘዙ</button>
-    <button type="button" class="tab-btn" onclick="switchTab('driver', this)">🚗 ሹፌር ይመዝገቡ</button>
-    <button type="button" class="tab-btn" onclick="switchTab('admin', this)">🔐 አስተዳደር</button>
+    <button type="button" id="btn-tab-book" class="tab-btn active" onclick="switchTab('book')">🚖 ጉዞ ይዘዙ</button>
+    <button type="button" id="btn-tab-driver" class="tab-btn" onclick="switchTab('driver')">🚗 ሹፌር ይመዝገቡ</button>
+    <button type="button" id="btn-tab-admin" class="tab-btn" onclick="switchTab('admin')">🔐 አስተዳደር</button>
   </div>
 
-  <!-- 1. የጉዞ ማዘዣ -->
+  <!-- 1. ጉዞ ይዘዙ -->
   <div id="tab-book" class="card">
     <h2>🚖 ጉዞ ይዘዙ</h2>
     <form id="bookingForm">
       <div class="form-group">
-        <label>መነሻ ቦታ</label>
+        <label for="pickup">መነሻ ቦታ</label>
         <input type="text" id="pickup" placeholder="ለምሳሌ፡ ጎተራ" required />
       </div>
       <div class="form-group">
-        <label>መድረሻ ቦታ</label>
+        <label for="dropoff">መድረሻ ቦታ</label>
         <input type="text" id="dropoff" placeholder="ለምሳሌ፡ ቦሌ" required />
       </div>
       <div class="form-group">
-        <label>የጉዞ አይነት</label>
+        <label for="rideType">የጉዞ አይነት</label>
         <select id="rideType" onchange="updatePrice()">
           <option value="የጋራ ጉዞ" data-price="150">የጋራ ጉዞ — 150 ብር</option>
           <option value="የግል ጉዞ" data-price="350">የግል ጉዞ — 350 ብር</option>
@@ -126,7 +120,7 @@
         </select>
       </div>
       <div class="form-group">
-        <label>ስልክ ቁጥር</label>
+        <label for="passengerPhone">ስልክ ቁጥር</label>
         <input type="tel" id="passengerPhone" placeholder="09XXXXXXXX" required />
       </div>
       <div class="price-box">
@@ -143,20 +137,223 @@
     <h2>🚗 ሹፌር ይመዝገቡ</h2>
     <form id="driverForm">
       <div class="form-group">
-        <label>ሙሉ ስም</label>
+        <label for="driverName">ሙሉ ስም</label>
         <input type="text" id="driverName" placeholder="ለምሳሌ፡ አበራ ከበደ" required />
       </div>
       <div class="form-group">
-        <label>ስልክ ቁጥር</label>
+        <label for="driverPhone">ስልክ ቁጥር</label>
         <input type="tel" id="driverPhone" placeholder="09XXXXXXXX" required />
       </div>
       <div class="form-group">
-        <label>የመኪና ታርጋ ቁጥር</label>
+        <label for="plateNumber">የመኪና ታርጋ ቁጥር</label>
         <input type="text" id="plateNumber" placeholder="ለምሳሌ፡ 3AA 12345" required />
       </div>
       <div class="form-group">
-        <label>የመንጃ ፈቃድ ቁጥር</label>
+        <label for="licenseNumber">የመንጃ ፈቃድ ቁጥር</label>
         <input type="text" id="licenseNumber" placeholder="ለምሳሌ፡ 03 04567" required />
       </div>
       <div class="form-group">
-        <label
+        <label for="carModel">የመኪና አይነት</label>
+        <input type="text" id="carModel" placeholder="ለምሳሌ፡ Toyota Vitz" />
+      </div>
+      <button type="submit" id="driverBtn" class="submit-btn secondary">ሹፌር ይመዝገቡ</button>
+      <div id="driverAlert" class="alert"></div>
+    </form>
+  </div>
+
+  <!-- 3. አስተዳደር -->
+  <div id="tab-admin" class="card hidden">
+    <h2>🔐 የአስተዳዳሪ ቁጥጥር</h2>
+    <div id="adminLoginBox">
+      <div class="form-group">
+        <label for="adminPin">የአስተዳዳሪ ሚስጥር ቁጥር (PIN)</label>
+        <input type="password" id="adminPin" placeholder="1234" />
+      </div>
+      <button type="button" id="adminBtn" class="submit-btn secondary" onclick="loadAdminData()">ግባ እና ዝርዝር አሳይ</button>
+      <div id="adminAlert" class="alert"></div>
+    </div>
+    <div id="adminDashboard" class="hidden">
+      <button type="button" class="submit-btn" style="padding:9px;font-size:0.88rem;margin-bottom:10px;" onclick="loadAdminData()">🔄 ዝርዝር አድስ</button>
+      <h3 style="margin: 8px 0 6px; font-size:0.98rem;">📋 የተመዘገቡ ጉዞዎች</h3>
+      <div id="adminBookingsList"></div>
+      <h3 style="margin: 14px 0 6px; font-size:0.98rem;">🚖 የተመዘገቡ ሹፌሮች</h3>
+      <div id="adminDriversList"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const API_BASE = window.location.origin;
+
+  function switchTab(tab) {
+    ['book', 'driver', 'admin'].forEach(t => {
+      document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+      document.getElementById('btn-tab-' + t).classList.toggle('active', t === tab);
+    });
+  }
+
+  function updatePrice() {
+    const sel = document.getElementById('rideType');
+    const price = sel.options[sel.selectedIndex].getAttribute('data-price') || '150';
+    document.getElementById('priceDisplay').textContent = price + ' ብር';
+  }
+
+  function showAlert(id, msg, type) {
+    const el = document.getElementById(id);
+    el.className = 'alert ' + type;
+    el.textContent = msg;
+  }
+
+  async function checkHealth() {
+    const badge = document.getElementById('serverStatus');
+    try {
+      const res = await fetch(`${API_BASE}/health?_=${Date.now()}`, { cache: 'no-store' });
+      const data = await res.json();
+      if (res.ok && data && data.ok) {
+        badge.textContent = '🟢 ዝግጁ ነው';
+        badge.className = 'status-badge ok';
+      } else {
+        badge.textContent = '🟡 በመጠባበቅ ላይ';
+      }
+    } catch (e) {
+      badge.textContent = '🔴 ግንኙነት የለም';
+      badge.className = 'status-badge err';
+    }
+  }
+
+  document.getElementById('bookingForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('bookBtn');
+    btn.disabled = true;
+    btn.textContent = 'በመላክ ላይ...';
+
+    const sel = document.getElementById('rideType');
+    const payload = {
+      pickup: document.getElementById('pickup').value.trim(),
+      dropoff: document.getElementById('dropoff').value.trim(),
+      rideType: sel.value,
+      price: Number(sel.options[sel.selectedIndex].getAttribute('data-price') || 150),
+      phone: document.getElementById('passengerPhone').value.trim(),
+      source: 'web'
+    };
+
+    try {
+      const res = await fetch(`${API_BASE}/api/bookings`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const text = await res.text();
+      let data = {};
+      try { data = JSON.parse(text); } catch (_) {}
+
+      if (res.ok && data.ok !== false) {
+        showAlert('bookAlert', '✅ የጉዞ ትዕዛዝዎ በተሳካ ሁኔታ ተልኳል! ወደ ቴሌግራምም ደርሷል።', 'success');
+        document.getElementById('bookingForm').reset();
+        updatePrice();
+      } else {
+        showAlert('bookAlert', `❌ ስህተት (${res.status}): ` + (data.error || text || 'ትዕዛዙ አልተላከም'), 'error');
+      }
+    } catch (err) {
+      showAlert('bookAlert', '❌ የኔትወርክ ስህተት: ' + err.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'ጉዞ ይዘዙ';
+    }
+  });
+
+  document.getElementById('driverForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('driverBtn');
+    btn.disabled = true;
+    btn.textContent = 'በመመዝገብ ላይ...';
+
+    const payload = {
+      name: document.getElementById('driverName').value.trim(),
+      phone: document.getElementById('driverPhone').value.trim(),
+      plateNumber: document.getElementById('plateNumber').value.trim(),
+      licenseNumber: document.getElementById('licenseNumber').value.trim(),
+      carModel: document.getElementById('carModel').value.trim(),
+      source: 'web'
+    };
+
+    try {
+      const res = await fetch(`${API_BASE}/api/drivers`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const text = await res.text();
+      let data = {};
+      try { data = JSON.parse(text); } catch (_) {}
+
+      if (res.ok && data.ok !== false) {
+        showAlert('driverAlert', '✅ የሹፌር ምዝገባዎ ተሳክቷል! ወደ ቴሌግራምም ተልኳል።', 'success');
+        document.getElementById('driverForm').reset();
+      } else {
+        showAlert('driverAlert', `❌ ስህተት (${res.status}): ` + (data.error || text || 'ምዝገባው አልተሳካም'), 'error');
+      }
+    } catch (err) {
+      showAlert('driverAlert', '❌ የኔትወርክ ስህተት: ' + err.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'ሹፌር ይመዝገቡ';
+    }
+  });
+
+  async function loadAdminData() {
+    const pin = document.getElementById('adminPin').value.trim();
+    if (pin !== '1234') {
+      showAlert('adminAlert', '❌ የተሳሳተ PIN ቁጥር ነው (ትክክለኛው 1234 ነው)።', 'error');
+      return;
+    }
+    document.getElementById('adminAlert').className = 'alert';
+    document.getElementById('adminDashboard').classList.remove('hidden');
+
+    try {
+      const [bRes, dRes] = await Promise.all([
+        fetch(`${API_BASE}/api/bookings?_=${Date.now()}`, { cache: 'no-store' }),
+        fetch(`${API_BASE}/api/drivers?_=${Date.now()}`, { cache: 'no-store' })
+      ]);
+      const bData = await bRes.json();
+      const dData = await dRes.json();
+
+      const bookings = Array.isArray(bData) ? bData : (bData.bookings || []);
+      const drivers = Array.isArray(dData) ? dData : (dData.drivers || []);
+
+      document.getElementById('adminBookingsList').innerHTML = bookings.length
+        ? bookings.slice(0, 20).map(b => `
+            <div class="admin-item">
+              <strong>${b.pickup || '-'} ➝ ${b.dropoff || '-'}</strong><br/>
+              ስልክ: ${b.phone || '-'} | ዋጋ: ${b.price || 150} ብር | ሁኔታ: <b>${b.status || 'pending'}</b>
+            </div>
+          `).join('')
+        : '<p style="font-size:0.85rem;color:#64748b;">ምንም የተመዘገበ ጉዞ የለም።</p>';
+
+      document.getElementById('adminDriversList').innerHTML = drivers.length
+        ? drivers.slice(0, 20).map(d => `
+            <div class="admin-item">
+              <strong>${d.name || '-'}</strong> (${d.plateNumber || '-'})<br/>
+              ስልክ: ${d.phone || '-'} | ፈቃድ: ${d.licenseNumber || '-'} | ሁኔታ: <b>${d.status || 'available'}</b>
+            </div>
+          `).join('')
+        : '<p style="font-size:0.85rem;color:#64748b;">ምንም የተመዘገበ ሹፌር የለም።</p>';
+    } catch (e) {
+      showAlert('adminAlert', '❌ የአስተዳደር መረጃ መጫን አልተቻለም: ' + e.message, 'error');
+    }
+  }
+
+  // የድሮ Service Worker cache ካለ ያጽዳ
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.getRegistrations().then(regs => {
+      regs.forEach(r => r.unregister());
+    });
+    if (window.caches) {
+      caches.keys().then(keys => keys.forEach(k => caches.delete(k)));
+    }
+  }
+
+  checkHealth();
+</script>
+</body>
+</html>
