@@ -2,7 +2,7 @@ const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
 const path = require('path');
-const { Telegraf } = require('telegraf');
+const { Telegraf, Markup } = require('telegraf');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -14,6 +14,25 @@ app.use(express.urlencoded({ extended: true }));
 // Static files (index.html, manifest.json, sw.js, icon, etc.)
 app.use(express.static(__dirname));
 
+// --- Menu Labels ---
+const MENU_LABELS = {
+  REQUEST_RIDE: '🚖 ጉዞ ይጠይቁ / Request Ride',
+  SHARED_RIDE: '🤝 ጉዞ ያጋሩ / Shared Ride',
+  BECOME_DRIVER: '🕵️‍♂️ ሹፌር ይሁኑ / Become a Driver',
+  ABOUT: 'ℹ️ ስለ አገልግሎቱ / About',
+  SUPPORT: '📞 እርዳታ / Support'
+};
+
+const ALL_MENU_TEXTS = new Set(Object.values(MENU_LABELS));
+
+function mainKeyboard() {
+  return Markup.keyboard([
+    [MENU_LABELS.REQUEST_RIDE, MENU_LABELS.SHARED_RIDE],
+    [MENU_LABELS.BECOME_DRIVER],
+    [MENU_LABELS.ABOUT, MENU_LABELS.SUPPORT]
+  ]).resize();
+}
+
 // --- MongoDB Schema & Connection ---
 const bookingSchema = new mongoose.Schema({
   pickup: { type: String, required: true },
@@ -23,6 +42,7 @@ const bookingSchema = new mongoose.Schema({
   phone: { type: String, required: true },
   source: { type: String, default: 'web' },
   status: { type: String, default: 'pending' },
+  assignedDriver: { type: String, default: '' },
   createdAt: { type: Date, default: Date.now }
 });
 
@@ -82,46 +102,6 @@ if (ENV_ADMIN_ID) {
 const BOT_TOKEN = (process.env.BOT_TOKEN || process.env.TELEGRAM_BOT_TOKEN || '').trim();
 let bot = null;
 
-if (BOT_TOKEN) {
-  bot = new Telegraf(BOT_TOKEN);
-
-  async function saveAdminChat(chatId) {
-    const idStr = String(chatId);
-    memoryAdminChats.add(idStr);
-    if (dbConnected) {
-      try {
-        await AdminRecipient.updateOne(
-          { chatId: idStr },
-          { $setOnInsert: { chatId: idStr } },
-          { upsert: true }
-        );
-      } catch (e) {
-        console.error('Failed saving admin chat to DB:', e.message);
-      }
-    }
-  }
-
-  bot.start((ctx) => {
-    ctx.reply(
-      '🚖 እንኳን ወደ ጉዞ ፖፕለስ (Guzo Poplus) በደህና መጡ!\n\n' +
-      'ትዕዛዞች፡\n' +
-      '• /admin — የአስተዳዳሪ ማሳወቂያ ለመቀበል ይመዝገቡ'
-    );
-  });
-
-  bot.command('admin', async (ctx) => {
-    await saveAdminChat(ctx.chat.id);
-    ctx.reply(`✅ የአስተዳዳሪ ቴሌግራም ተመዝግቧል! (Chat ID: ${ctx.chat.id})`);
-  });
-
-  bot.launch()
-    .then(() => console.log('Telegram bot launched'))
-    .catch((err) => console.error('Telegram bot launch error:', err.message));
-
-  process.once('SIGINT', () => bot.stop('SIGINT'));
-  process.once('SIGTERM', () => bot.stop('SIGTERM'));
-}
-
 async function getAllAdminChatIds() {
   const ids = new Set(memoryAdminChats);
   if (ENV_ADMIN_ID) ids.add(String(ENV_ADMIN_ID));
@@ -146,6 +126,106 @@ async function notifyAdmins(text) {
       console.error(`Failed sending Telegram message to ${chatId}:`, err.message);
     }
   }
+}
+
+if (BOT_TOKEN) {
+  bot = new Telegraf(BOT_TOKEN);
+
+  async function saveAdminChat(chatId) {
+    const idStr = String(chatId);
+    memoryAdminChats.add(idStr);
+    if (dbConnected) {
+      try {
+        await AdminRecipient.updateOne(
+          { chatId: idStr },
+          { $setOnInsert: { chatId: idStr } },
+          { upsert: true }
+        );
+      } catch (e) {
+        console.error('Failed saving admin chat to DB:', e.message);
+      }
+    }
+  }
+
+  bot.start((ctx) => {
+    ctx.reply(
+      '🚖 እንኳን ወደ ጉዞ ፖፕለስ (Guzo Poplus) በደህና መጡ!\n\n' +
+      'ከታች ያሉትን ቁልፎች በመጠቀም አገልግሎት ያግኙ ወይም ድረ-ገጹን ይጠቀሙ።',
+      mainKeyboard()
+    );
+  });
+
+  bot.command('admin', async (ctx) => {
+    await saveAdminChat(ctx.chat.id);
+    ctx.reply(`✅ የአስተዳዳሪ ቴሌግራም ተመዝግቧል! (Chat ID: ${ctx.chat.id})`, mainKeyboard());
+  });
+
+  bot.hears(MENU_LABELS.ABOUT, (ctx) => {
+    ctx.reply(
+      'ℹ️ ስለ ጉዞ ፖፕለስ (Guzo Poplus)\n\n' +
+      '• የከተማ የጋራ ጉዞ (Shared Ride)፣ የግል ጉዞ እና የቤተሰብ/ቫን አገልግሎት\n' +
+      '• ፈጣን ማዘዣ በድረ-ገጽ እና በቀጥታ ማሳወቂያ ለአስተዳዳሪዎች\n' +
+      '• ለሹፌሮች ቀላል ምዝገባ እና የጉዞ ክትትል',
+      mainKeyboard()
+    );
+  });
+
+  bot.hears(MENU_LABELS.SUPPORT, (ctx) => {
+    ctx.reply(
+      '📞 እርዳታ / Support\n\n' +
+      'ለማንኛውም ጥያቄ ወይም ድጋፍ፡\n' +
+      '• ስልክ: 251923579382\n' +
+      '• ኢሜል: greenagriethiopia@gmiel.com\n' +
+      '• ድረ-ገጽ: https://guzo-plus-05wo.onrender.com',
+      mainKeyboard()
+    );
+  });
+
+  bot.hears(MENU_LABELS.REQUEST_RIDE, (ctx) => {
+    ctx.reply(
+      '🚖 ጉዞ ለመጠየቅ:\n' +
+      'ድረ-ገጹን ይክፈቱና «ጉዞ ይዘዙ» ላይ መነሻ፣ መድረሻ እና ስልክ ቁጥር ያስገቡ:\n' +
+      'https://guzo-plus-05wo.onrender.com',
+      mainKeyboard()
+    );
+  });
+
+  bot.hears(MENU_LABELS.SHARED_RIDE, (ctx) => {
+    ctx.reply(
+      '🤝 የጋራ ጉዞ (Shared Ride):\n' +
+      'በተመሳሳይ መስመር የሚጓዙ መንገደኞች በተመጣጣኝ ዋጋ (150 ብር) የሚጓዙበት አገልግሎት ነው።\n' +
+      'ለማዘዝ ድረ-ገጹን ይጠቀሙ: https://guzo-plus-05wo.onrender.com',
+      mainKeyboard()
+    );
+  });
+
+  bot.hears(MENU_LABELS.BECOME_DRIVER, (ctx) => {
+    ctx.reply(
+      '🕵️‍♂️ ሹፌር ለመሆን:\n' +
+      'ድረ-ገጹ ላይ «ሹፌር ይመዝገቡ» የሚለውን ትር በመክፈት ስም፣ ስልክ፣ ታርጋ እና መንጃ ፈቃድ ያስገቡ:\n' +
+      'https://guzo-plus-05wo.onrender.com',
+      mainKeyboard()
+    );
+  });
+
+  // ሌላ የሜኑ ጽሑፍ ወይም command ሲላክ እንደ ጉዞ እንዳይመዘገብ መከላከል
+  bot.on('text', (ctx) => {
+    const txt = (ctx.message.text || '').trim();
+    if (txt.startsWith('/') || ALL_MENU_TEXTS.has(txt)) {
+      return;
+    }
+    ctx.reply(
+      'ℹ️ ጉዞ ለማዘዝ ወይም ሹፌር ለመመዝገብ ከታች ያሉትን ቁልፎች ወይም ድረ-ገጹን ይጠቀሙ።',
+      mainKeyboard()
+    );
+  });
+
+  bot.launch()
+    .then(() => console.log('Telegram bot launched'))
+    .catch((err) => console.error('Telegram bot launch error:', err.message));
+
+  process.once('SIGINT', () => bot.stop('SIGINT'));
+  process.once('SIGTERM', () => bot.stop('SIGTERM'));
 }
 
 // --- Health Route ---
@@ -177,6 +257,14 @@ app.post('/api/bookings', async (req, res) => {
       });
     }
 
+    // የሜኑ ጽሑፎች በስህተት እንደ ጉዞ እንዳይገቡ መከላከል
+    if (ALL_MENU_TEXTS.has(pickup) || ALL_MENU_TEXTS.has(dropoff)) {
+      return res.status(400).json({
+        ok: false,
+        error: 'የሜኑ ምርጫ ጽሑፍ እንደ ጉዞ መነሻ/መድረሻ አይመዘገብም።'
+      });
+    }
+
     let savedBooking;
     if (dbConnected) {
       savedBooking = await Booking.create({
@@ -204,12 +292,13 @@ app.post('/api/bookings', async (req, res) => {
     }
 
     await notifyAdmins(
-      `🚖 አዲስ የጉዞ ትዕዛዝ (ከድረ-ገጽ)!\n` +
+      `🚖 አዲስ የጉዞ ትዕዛዝ (${source})!\n` +
       `📍 መነሻ: ${pickup}\n` +
       `🎯 መድረሻ: ${dropoff}\n` +
       `🚘 አይነት: ${rideType}\n` +
       `💰 ዋጋ: ${price} ብር\n` +
-      `📞 ስልክ: ${phone}`
+      `📞 ስልክ: ${phone}\n` +
+      `📌 ሁኔታ: pending`
     );
 
     return res.status(201).json({ ok: true, booking: savedBooking });
@@ -226,6 +315,49 @@ app.get('/api/bookings', async (req, res) => {
       return res.json({ ok: true, bookings: list });
     }
     return res.json({ ok: true, bookings: memoryBookings });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// የጉዞ ሁኔታ ማዘመኛ (pending -> assigned / completed / cancelled)
+app.patch('/api/bookings/:id/status', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const status = (req.body.status || '').trim();
+    const assignedDriver = (req.body.assignedDriver || '').trim();
+
+    if (!status) {
+      return res.status(400).json({ ok: false, error: 'አዲስ ሁኔታ (status) ያስፈልጋል።' });
+    }
+
+    let updated = null;
+    if (dbConnected && mongoose.Types.ObjectId.isValid(id)) {
+      const updateFields = { status };
+      if (assignedDriver) updateFields.assignedDriver = assignedDriver;
+      updated = await Booking.findByIdAndUpdate(id, updateFields, { new: true });
+    } else {
+      const item = memoryBookings.find(b => String(b._id) === String(id));
+      if (item) {
+        item.status = status;
+        if (assignedDriver) item.assignedDriver = assignedDriver;
+        updated = item;
+      }
+    }
+
+    if (!updated) {
+      return res.status(404).json({ ok: false, error: 'ጉዞው አልተገኘም።' });
+    }
+
+    await notifyAdmins(
+      `🔄 የጉዞ ሁኔታ ተቀይሯል!\n` +
+      `📍 መስመር: ${updated.pickup} ➝ ${updated.dropoff}\n` +
+      `📞 ስልክ: ${updated.phone}\n` +
+      `📌 አዲስ ሁኔታ: ${updated.status}` +
+      (updated.assignedDriver ? `\n🚗 ሹፌር: ${updated.assignedDriver}` : '')
+    );
+
+    return res.json({ ok: true, booking: updated });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
   }
@@ -275,12 +407,13 @@ app.post('/api/drivers', async (req, res) => {
     }
 
     await notifyAdmins(
-      `🚗 አዲስ የሹፌር ምዝገባ (ከድረ-ገጽ)!\n` +
+      `🚗 አዲስ የሹፌር ምዝገባ (${source})!\n` +
       `👤 ስም: ${name}\n` +
       `📞 ስልክ: ${phone}\n` +
       `🚘 ታርጋ: ${plateNumber}\n` +
       `🪪 ፈቃድ: ${licenseNumber}` +
-      (carModel ? `\n🚙 መኪና: ${carModel}` : '')
+      (carModel ? `\n🚙 መኪና: ${carModel}` : '') +
+      `\n📌 ሁኔታ: available`
     );
 
     return res.status(201).json({ ok: true, driver: savedDriver });
@@ -297,6 +430,43 @@ app.get('/api/drivers', async (req, res) => {
       return res.json({ ok: true, drivers: list });
     }
     return res.json({ ok: true, drivers: memoryDrivers });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// የሹፌር ሁኔታ ማዘመኛ (available / busy / approved)
+app.patch('/api/drivers/:id/status', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const status = (req.body.status || '').trim();
+    if (!status) {
+      return res.status(400).json({ ok: false, error: 'አዲስ ሁኔታ (status) ያስፈልጋል።' });
+    }
+
+    let updated = null;
+    if (dbConnected && mongoose.Types.ObjectId.isValid(id)) {
+      updated = await Driver.findByIdAndUpdate(id, { status }, { new: true });
+    } else {
+      const item = memoryDrivers.find(d => String(d._id) === String(id));
+      if (item) {
+        item.status = status;
+        updated = item;
+      }
+    }
+
+    if (!updated) {
+      return res.status(404).json({ ok: false, error: 'ሹፌሩ አልተገኘም።' });
+    }
+
+    await notifyAdmins(
+      `🚖 የሹፌር ሁኔታ ተቀይሯል!\n` +
+      `👤 ስም: ${updated.name}\n` +
+      `🚘 ታርጋ: ${updated.plateNumber}\n` +
+      `📌 አዲስ ሁኔታ: ${updated.status}`
+    );
+
+    return res.json({ ok: true, driver: updated });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
   }
