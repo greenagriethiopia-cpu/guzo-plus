@@ -26,6 +26,7 @@
     .status-badge.ok { background: #14532d; color: #bbf7d0; }
     .status-badge.err { background: #7f1d1d; color: #fecaca; }
 
+    /* በስክሪን ላይ የሚታይ ማሳወቂያ (Screen Toast Banner) */
     #screenToast {
       position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
       width: calc(100% - 24px); max-width: 496px; z-index: 9999;
@@ -181,10 +182,9 @@
         <input type="text" id="dropoff" list="addisLocations" placeholder="ለምሳሌ፡ ቦሌ" oninput="updatePrice()" required />
       </div>
 
-      <!-- ለምግብ ድሊቬሪ ብቻ የሚታይ ሳጥን -->
       <div id="foodDetailsGroup" class="form-group hidden">
         <label for="orderDetails">🍔 የምግብ ዝርዝር / ትዕዛዝ ማስታወሻ</label>
-        <textarea id="orderDetails" rows="2" placeholder="ለምሳሌ፡ 2 በርገር እና 1 ውሃ ከቦሌ ካፌ (በስልክ ታዟል)"></textarea>
+        <textarea id="orderDetails" rows="2" placeholder="ለምሳሌ፡ 2 በርገር እና 1 ውሃ ከቦሌ ካፌ"></textarea>
       </div>
 
       <datalist id="addisLocations">
