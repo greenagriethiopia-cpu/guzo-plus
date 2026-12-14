@@ -315,6 +315,82 @@ app.post('/api/bookings', async (req, res) => {
     return res.status(500).json({ ok: false, error: err.message || 'የሰርቨር ስህተት ተፈጥሯል።' });
   }
 });
+// --- በተን ስልክ (SMS) የጉዞ እና የምግብ ድሊቬሪ ትዕዛዝ መቀበያ ---
+app.post('/api/sms-booking', async (req, res) => {
+  try {
+    const senderPhone = String(req.body.from || req.body.phone || '').trim();
+    const rawText = String(req.body.text || req.body.message || '').trim();
+
+    if (!senderPhone || !rawText) {
+      return res.status(400).json({ ok: false, error: 'ስልክ ቁጥር እና መልዕክት ያስፈልጋል።' });
+    }
+
+    const isFoodSms = /^(ምግብ|food)\s+/i.test(rawText);
+    const cleaned = rawText.replace(/^(ጉዞ|guzo|ምግብ|food)\s+/i, '').trim();
+    const parts = cleaned.split(/\s+/);
+
+    if (parts.length < 2) {
+      return res.status(400).json({
+        ok: false,
+        error: 'ትክክለኛ ቅርጸት፡ ጉዞ [መነሻ] [መድረሻ] ወይም ምግብ [ምግብ ቤት] [መድረሻ] [ዝርዝር]'
+      });
+    }
+
+    const pickup = parts[0];
+    const dropoff = parts[1];
+    const extraNote = parts.slice(2).join(' ');
+    const rideType = isFoodSms
+      ? `የምግብ ድሊቬሪ (SMS)${extraNote ? ' — ' + extraNote : ''}`
+      : 'የጋራ ጉዞ (SMS)';
+    const price = isFoodSms ? 120 : 150;
+    const source = isFoodSms ? 'sms-food-delivery' : 'sms-feature-phone';
+
+    let savedBooking;
+    if (dbConnected) {
+      savedBooking = await Booking.create({
+        pickup,
+        dropoff,
+        rideType,
+        price,
+        phone: senderPhone,
+        source,
+        status: 'pending'
+      });
+    } else {
+      savedBooking = {
+        _id: String(Date.now()),
+        pickup,
+        dropoff,
+        rideType,
+        price,
+        phone: senderPhone,
+        source,
+        status: 'pending',
+        createdAt: new Date()
+      };
+      memoryBookings.unshift(savedBooking);
+    }
+
+    const headerEmoji = isFoodSms ? '🍔 አዲስ የምግብ ድሊቬሪ (SMS)!' : '📟 አዲስ የበተን ስልክ (SMS) ጉዞ!';
+    await notifyAdmins(
+      `${headerEmoji}\n` +
+      `📍 መነሻ: ${pickup}\n` +
+      `🎯 መድረሻ: ${dropoff}\n` +
+      (extraNote ? `📝 ዝርዝር: ${extraNote}\n` : '') +
+      `📞 ስልክ: ${senderPhone}\n` +
+      `💰 መነሻ ዋጋ: ${price} ብር`
+    );
+
+    return res.status(201).json({
+      ok: true,
+      replySms: `ጉዞ ፖፕለስ: የ${isFoodSms ? 'ምግብ ድሊቬሪ' : 'ጉዞ'} ትዕዛዝዎ (${pickup} -> ${dropoff}) ተመዝግቧል። በቅርቡ እንደውልልዎታለን።`,
+      booking: savedBooking
+    });
+  } catch (err) {
+    console.error('POST /api/sms-booking error:', err);
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
 
 app.get('/api/bookings', async (req, res) => {
   try {
