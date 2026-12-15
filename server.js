@@ -149,77 +149,80 @@ if (BOT_TOKEN) {
     }
   }
 
-  bot.start((ctx) => {
-    ctx.reply(
-      '🚖 እንኳን ወደ ጉዞ ፖፕለስ (Guzo Poplus) በደህና መጡ!\n\n' +
-      'ከታች ያሉትን ቁልፎች በመጠቀም አገልግሎት ያግኙ ወይም ድረ-ገጹን ይጠቀሙ።',
-      mainKeyboard()
-    );
-  });
+bot.start((ctx) => {
+  ctx.reply(
+    '🚖🍔 እንኳን ወደ ጉዞ ፖፕለስ (Guzo Poplus) በደህና መጡ!\n\n' +
+    'የጋራ ጉዞ፣ የግል ጉዞ፣ የቤተሰብ ቫን እና የምግብ ድሊቬሪ በቀላሉ ያዝዙ። እንዲሁም በበተን ስልክ በSMS (ጉዞ ... / ምግብ ...) ማዘዝ ይችላሉ።',
+    mainKeyboard()
+  );
+});
 
-  bot.command('admin', async (ctx) => {
-    await saveAdminChat(ctx.chat.id);
-    ctx.reply(`✅ የአስተዳዳሪ ቴሌግራም ተመዝግቧል! (Chat ID: ${ctx.chat.id})`, mainKeyboard());
-  });
+bot.command('admin', async (ctx) => {
+  await saveAdminChat(ctx.chat.id);
+  ctx.reply(`✅ የአስተዳዳሪ ማሳወቂያ ተመዝግቧል (Chat ID: ${ctx.chat.id})`, mainKeyboard());
+});
 
-  bot.hears(MENU_LABELS.ABOUT, (ctx) => {
-    ctx.reply(
-      'ℹ️ ስለ ጉዞ ፖፕለስ (Guzo Poplus)\n\n' +
-      '• የከተማ የጋራ ጉዞ (Shared Ride)፣ የግል ጉዞ እና የቤተሰብ/ቫን አገልግሎት\n' +
-      '• ፈጣን ማዘዣ በድረ-ገጽ እና በቀጥታ ማሳወቂያ ለአስተዳዳሪዎች\n' +
-      '• ለሹፌሮች ቀላል ምዝገባ እና የጉዞ ክትትል',
-      mainKeyboard()
-    );
-  });
+bot.hears(MENU_LABELS.ABOUT, (ctx) => {
+  ctx.reply(
+    'ℹ️ ስለ ጉዞ ፖፕለስ (Guzo Poplus)\n\n' +
+    '• የጋራ ጉዞ (Shared Ride)፡ ተመሳሳይ መስመር ከሚጓዙ ጋር ወጪ በመጋራት በዝቅተኛ ዋጋ ይጓዙ።\n' +
+    '• የግል ጉዞ እና የቤተሰብ ቫን፡ በምቾት እና በፍጥነት ይጓዙ።\n' +
+    '• የምግብ ድሊቬሪ፡ ከምግብ ቤት ወደ ቤትዎ ወይም ቢሮዎ ፈጣን ማድረስ።\n' +
+    '• በተን ስልክ (SMS)፡ ስማርት ስልክ ባይኖርዎትም በSMS ትዕዛዝ መላክ ይችላሉ።',
+    mainKeyboard()
+  );
+});
 
-  bot.hears(MENU_LABELS.SUPPORT, (ctx) => {
-    ctx.reply(
-      '📞 እርዳታ / Support\n\n' +
-      'ለማንኛውም ጥያቄ ወይም ድጋፍ፡\n' +
-      '• ስልክ: 251923579382\n' +
-      '• ኢሜል: greenagriethiopia@gmiel.com\n' +
-      '• ድረ-ገጽ: https://guzo-plus-05wo.onrender.com',
-      mainKeyboard()
-    );
-  });
+bot.hears(MENU_LABELS.SUPPORT, (ctx) => {
+  ctx.reply(
+    '📞 ድጋፍ / Support\n\n' +
+    'ለማንኛውም ጥያቄ ወይም ድጋፍ፦\n' +
+    '• ስልክ፡ 251923579382\n' +
+    '• ኢሜል፡ guzopoplus@gmail.com\n' +
+    '• ድረ-ገጽ፡ https://guzo-plus-05wo.onrender.com',
+    mainKeyboard()
+  );
+});
 
-  bot.hears(MENU_LABELS.REQUEST_RIDE, (ctx) => {
-    ctx.reply(
-      '🚖 ጉዞ ለመጠየቅ:\n' +
-      'ድረ-ገጹን ይክፈቱና «ጉዞ ይዘዙ» ላይ መነሻ፣ መድረሻ እና ስልክ ቁጥር ያስገቡ:\n' +
-      'https://guzo-plus-05wo.onrender.com',
-      mainKeyboard()
-    );
-  });
+bot.hears(MENU_LABELS.REQUEST_RIDE, (ctx) => {
+  ctx.reply(
+    '🚖 ጉዞ ወይም ምግብ ድሊቬሪ ያዝዙ\n\n' +
+    'ለጉዞ ወይም ለምግብ ድሊቬሪ ትዕዛዝ በድረ-ገጹ ይግቡ፦\n' +
+    'https://guzo-plus-05wo.onrender.com\n\n' +
+    'ወይም በSMS፡ "ጉዞ [መነሻ] [መድረሻ]" ወይም "ምግብ [ምግብ ቤት] [መድረሻ] [ዝርዝር]" ይላኩ።',
+    mainKeyboard()
+  );
+});
 
-  bot.hears(MENU_LABELS.SHARED_RIDE, (ctx) => {
-    ctx.reply(
-      '🤝 የጋራ ጉዞ (Shared Ride):\n' +
-      'በተመሳሳይ መስመር የሚጓዙ መንገደኞች በተመጣጣኝ ዋጋ (150 ብር) የሚጓዙበት አገልግሎት ነው።\n' +
-      'ለማዘዝ ድረ-ገጹን ይጠቀሙ: https://guzo-plus-05wo.onrender.com',
-      mainKeyboard()
-    );
-  });
+bot.hears(MENU_LABELS.SHARED_RIDE, (ctx) => {
+  ctx.reply(
+    '👥 የጋራ ጉዞ (Shared Ride)\n\n' +
+    'ተመሳሳይ መስመር ከሚጓዙ ጋር ወጪ በመጋራት (መነሻ 150 ብር) በተመጣጣኝ ዋጋ ይጓዙ፦\n' +
+    'https://guzo-plus-05wo.onrender.com',
+    mainKeyboard()
+  );
+});
 
-  bot.hears(MENU_LABELS.BECOME_DRIVER, (ctx) => {
-    ctx.reply(
-      '🕵️‍♂️ ሹፌር ለመሆን:\n' +
-      'ድረ-ገጹ ላይ «ሹፌር ይመዝገቡ» የሚለውን ትር በመክፈት ስም፣ ስልክ፣ ታርጋ እና መንጃ ፈቃድ ያስገቡ:\n' +
-      'https://guzo-plus-05wo.onrender.com',
-      mainKeyboard()
-    );
-  });
+bot.hears(MENU_LABELS.BECOME_DRIVER, (ctx) => {
+  ctx.reply(
+    '🚗 ሹፌር / ድሊቬሪ ይሁኑ\n\n' +
+    'የራስዎ መኪና ወይም ሞተር/ድሊቬሪ ካለዎት በቀላሉ ተመዝግበው ገቢ ያግኙ፦\n' +
+    'https://guzo-plus-05wo.onrender.com',
+    mainKeyboard()
+  );
+});
 
-  bot.on('text', (ctx) => {
-    const txt = (ctx.message.text || '').trim();
-    if (txt.startsWith('/') || ALL_MENU_TEXTS.has(txt)) {
-      return;
-    }
-    ctx.reply(
-      'ℹ️ ጉዞ ለማዘዝ ወይም ሹፌር ለመመዝገብ ከታች ያሉትን ቁልፎች ወይም ድረ-ገጹን ይጠቀሙ።',
-      mainKeyboard()
-    );
-  });
+bot.on('text', (ctx) => {
+  const txt = (ctx.message.text || '').trim();
+  if (txt.startsWith('/') || ALL_MENU_TEXTS.has(txt)) {
+    return;
+  }
+  ctx.reply(
+    '👇 ከታች ካሉት አዝራሮች ይምረጡ ወይም በድረ-ገጹ ይግቡ፡ https://guzo-plus-05wo.onrender.com',
+    mainKeyboard()
+  );
+});
+
 
   bot.launch()
     .then(() => console.log('Telegram bot launched'))
