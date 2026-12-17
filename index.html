@@ -309,21 +309,106 @@
 
     updatePrice();
   }
+const PLACE_COORDS = {
+  "ጎተራ": { lat: 8.9935, lng: 38.7654 },
+  "ሳሪስ": { lat: 8.9522, lng: 38.7428 },
+  "አራብሳ": { lat: 9.0185, lng: 38.8752 },
+  "ቦሌ": { lat: 8.9956, lng: 38.7869 },
+  "አያት": { lat: 9.0205, lng: 38.8435 },
+  "ሜክሲኮ": { lat: 9.0128, lng: 38.7484 },
+  "ፒያሳ": { lat: 9.0358, lng: 38.7525 },
+  "4 ኪሎ": { lat: 9.0315, lng: 38.7628 },
+  "6 ኪሎ": { lat: 9.0468, lng: 38.7612 },
+  "cmc": { lat: 9.0195, lng: 38.8542 },
+  "ካዛንቺስ": { lat: 9.0165, lng: 38.7658 }
+};
 
-  const ROUTE_SURCHARGE = {
-    'ጎተራ-ቦሌ': 80,
-    'ቦሌ-ጎተራ': 80,
-    'መርካቶ-ቦሌ': 120,
-    'ቦሌ-መርካቶ': 120,
-    'ጎተራ-መርካቶ': 90,
-    'መርካቶ-ጎተራ': 90,
-    'ፒያሳ-ቦሌ': 100,
-    'ቦሌ-ፒያሳ': 100,
-    '4 ኪሎ-ቦሌ': 90,
-    'ቦሌ-4 ኪሎ': 90,
-    'ሜክሲኮ-ቦሌ': 70,
-    'ቦሌ-ሜክሲኮ': 70
-  };
+let gpsCoords = null;
+let lastCalcMeta = { total: 150, distanceKm: null, usedGps: false };
+
+function requestCurrentGps(targetInputId = "pickup") {
+  if (!navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      gpsCoords = {
+        lat: Number(pos.coords.latitude.toFixed(6)),
+        lng: Number(pos.coords.longitude.toFixed(6))
+      };
+      const input = document.getElementById(targetInputId);
+      if (input && !input.value.trim()) {
+        input.value = `${gpsCoords.lat}, ${gpsCoords.lng}`;
+      }
+      updatePrice();
+    },
+    () => {},
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
+  );
+}
+
+function parseCoords(text) {
+  if (!text) return null;
+  const trimmed = text.trim();
+  const parts = trimmed.split(",").map((s) => Number(s.trim()));
+  if (parts.length === 2 && !Number.isNaN(parts[0]) && !Number.isNaN(parts[1])) {
+    return { lat: parts[0], lng: parts[1] };
+  }
+  const lower = trimmed.toLowerCase();
+  for (const [name, coords] of Object.entries(PLACE_COORDS)) {
+    if (lower.includes(name.toLowerCase())) return coords;
+  }
+  return null;
+}
+
+function haversineKm(a, b) {
+  const R = 6371;
+  const toRad = (d) => (d * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const s1 = Math.sin(dLat / 2);
+  const s2 = Math.sin(dLng / 2);
+  const h = s1 * s1 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * s2 * s2;
+  return 2 * R * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+}
+
+function calculateFare() {
+  const sel = document.getElementById("rideType");
+  const opt = sel.options[sel.selectedIndex];
+  const basePrice = Number(opt.getAttribute("data-base")) || 150;
+  const mult = Number(opt.getAttribute("data-mult")) || 1;
+  const isFood = sel.value === "የምግብ ድሊቬሪ";
+
+  const pText = document.getElementById("pickup").value.trim();
+  const dText = document.getElementById("dropoff").value.trim();
+
+  const pCoords = parseCoords(pText) || gpsCoords;
+  const dCoords = parseCoords(dText);
+
+  if (pCoords && dCoords) {
+    const rawKm = haversineKm(pCoords, dCoords);
+    const distanceKm = Number(rawKm.toFixed(2));
+    const perKmRate = isFood ? 15 : 20;
+    const total = Math.max(
+      Math.round(basePrice * mult),
+      Math.round((basePrice + distanceKm * perKmRate) * mult)
+    );
+    const note = isFood
+      ? `GPS ርቀት: ${distanceKm} ኪ.ሜ — የምግብ ድሊቬሪ ታሪፍ`
+      : `GPS ርቀት: ${distanceKm} ኪ.ሜ — ${pText || "መነሻ"} → ${dText || "መድረሻ"}`;
+
+    lastCalcMeta = { total, distanceKm, usedGps: true, pickupCoords: pCoords, dropoffCoords: dCoords };
+    return { total, note };
+  }
+
+  const total = Math.round(basePrice * mult);
+  const note = isFood
+    ? "መሠረታዊ የምግብ ድሊቬሪ ታሪፍ"
+    : "መሠረታዊ የከተማ ታሪፍ (ለትክክለኛ ርቀት መነሻና መድረሻ ያስገቡ ወይም GPS ይጠቀሙ)";
+
+  lastCalcMeta = { total, distanceKm: null, usedGps: false, pickupCoords: pCoords, dropoffCoords: dCoords };
+  return { total, note };
+}
+
+  
 
   function calculateFare() {
     const sel = document.getElementById('rideType');
