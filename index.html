@@ -456,6 +456,19 @@ function calculateFare() {
       document.getElementById('btn-tab-' + t).classList.toggle('active', t === tab);
     });
   }
+const payload = {
+  pickup: document.getElementById("pickup").value.trim(),
+  dropoff: document.getElementById("dropoff").value.trim(),
+  pickupCoords: lastCalcMeta.pickupCoords || null,
+  dropoffCoords: lastCalcMeta.dropoffCoords || null,
+  distanceKm: lastCalcMeta.distanceKm,
+  usedGps: lastCalcMeta.usedGps,
+  rideType: isFood && orderDetails ? `የምግብ ድሊቬሪ — ${orderDetails}` : sel.value,
+  orderDetails,
+  price: total,
+  phone: document.getElementById("passengerPhone").value.trim(),
+  source: isFood ? "web-food-delivery" : "web"
+};
 
   function showAlert(id, msg, type) {
     const el = document.getElementById(id);
