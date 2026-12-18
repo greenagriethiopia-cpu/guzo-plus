@@ -803,3 +803,69 @@ const payload = {
 </script>
 </body>
 </html>
+TARGET="$HOME/guzo-plus-frontend/index.html"
+cp "$TARGET" "$TARGET.bak" && node -e '
+const fs = require("fs");
+const p = process.argv[1];
+let s = fs.readFileSync(p, "utf8");
+const block = `const PLACE_COORDS = {
+  "ጎተራ": { lat: 8.9935, lng: 38.7654 },
+  "ሳሪስ": { lat: 8.9522, lng: 38.7428 },
+  "አራብሳ": { lat: 9.0185, lng: 38.8752 },
+  "ቦሌ": { lat: 8.9956, lng: 38.7869 },
+  "አያት": { lat: 9.0205, lng: 38.8435 },
+  "ሜክሲኮ": { lat: 9.0128, lng: 38.7484 }
+};
+let gpsCoords = null;
+let lastCalcMeta = { total: 150, distanceKm: null, usedGps: false, pickupCoords: null, dropoffCoords: null };
+function parseCoords(t) {
+  if (!t) return null;
+  const parts = t.trim().split(",").map(x => Number(x.trim()));
+  if (parts.length === 2 && !Number.isNaN(parts[0]) && !Number.isNaN(parts[1])) return { lat: parts[0], lng: parts[1] };
+  const low = t.trim().toLowerCase();
+  for (const [k, v] of Object.entries(PLACE_COORDS)) if (low.includes(k.toLowerCase())) return v;
+  return null;
+}
+function haversineKm(a, b) {
+  const R = 6371, r = d => d * Math.PI / 180;
+  const x = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lng - a.lng) / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+}
+function calculateFare() {
+  const sel = document.getElementById("rideType");
+  const opt = sel && sel.options ? sel.options[sel.selectedIndex] : null;
+  const basePrice = Number(opt && opt.getAttribute("data-base")) || 150;
+  const mult = Number(opt && opt.getAttribute("data-mult")) || 1;
+  const isFood = (sel && sel.value) === "የምግብ ድሊቬሪ";
+  const pText = ((document.getElementById("pickup") || {}).value || "").trim();
+  const dText = ((document.getElementById("dropoff") || {}).value || "").trim();
+  const pC = parseCoords(pText) || gpsCoords;
+  const dC = parseCoords(dText);
+  if (pC && dC) {
+    const km = Number(haversineKm(pC, dC).toFixed(2));
+    const total = Math.max(Math.round(basePrice * mult), Math.round((basePrice + km * (isFood ? 15 : 20)) * mult));
+    const note = "GPS ርቀት: " + km + " ኪ.ሜ";
+    lastCalcMeta = { total, distanceKm: km, usedGps: true, pickupCoords: pC, dropoffCoords: dC };
+    return { total, note };
+  }
+  const total = Math.round(basePrice * mult);
+  const note = isFood ? "መሠረታዊ የምግብ ድሊቬሪ ታሪፍ" : "መሠረታዊ የከተማ ታሪፍ";
+  lastCalcMeta = { total, distanceKm: null, usedGps: false, pickupCoords: pC, dropoffCoords: dC };
+  return { total, note };
+}
+function updatePrice() {
+  const { total, note } = calculateFare();
+  const pEl = document.getElementById("priceDisplay");
+  const nEl = document.getElementById("priceNote");
+  if (pEl) pEl.textContent = total + " ብር";
+  if (nEl) nEl.textContent = note;
+}`;
+if (/function calculateFare\([\s\S]*?function updatePrice\([\s\S]*?\n\}/.test(s)) {
+  s = s.replace(/function calculateFare\([\s\S]*?function updatePrice\([\s\S]*?\n\}/, block);
+} else {
+  s = s.replace(/<\/script>/i, block + "\n</script>");
+}
+fs.writeFileSync(p, s, "utf8");
+console.log("DONE:", p);
+' "$TARGET"
+
