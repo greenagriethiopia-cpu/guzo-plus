@@ -6,6 +6,7 @@ const mongoose = require("mongoose");
 const { Server } = require("socket.io");
 
 const orderRoutes = require("./src/routes/orderRoutes");
+const authRoutes = require("./src/routes/authRoutes");
 
 const app = express();
 app.use(cors());
@@ -16,6 +17,7 @@ app.get("/health", (req, res) => {
 });
 
 app.use("/api/orders", orderRoutes);
+app.use("/api/auth", authRoutes);
 
 const server = http.createServer(app);
 const io = new Server(server, {
