@@ -3,869 +3,202 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#0f2537" />
   <title>ጉዞ ፖፕለስ — Guzo Poplus</title>
-  <link rel="manifest" href="/manifest.json" />
-  <link rel="icon" type="image/png" href="/icon-512x512.png" />
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-    body { background: #f3f5f8; color: #1b2638; padding-bottom: 48px; }
-    header {
-      background: #0f2537; color: #fff; padding: 14px 16px;
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
-    }
-    .brand { display: flex; align-items: center; gap: 10px; }
-    .brand img { width: 40px; height: 40px; border-radius: 10px; object-fit: cover; background: #fff; }
-    .brand h1 { font-size: 1.15rem; font-weight: 700; }
-    .brand p { font-size: 0.75rem; color: #cbd5e1; }
-    .status-badge {
-      background: #1e3a52; color: #e2e8f0; padding: 6px 10px;
-      border-radius: 999px; font-size: 0.75rem; font-weight: 700; white-space: nowrap;
-    }
-    .status-badge.ok { background: #14532d; color: #bbf7d0; }
-    .status-badge.err { background: #7f1d1d; color: #fecaca; }
-
-    /* በስክሪን ላይ የሚታይ ማሳወቂያ (Screen Toast Banner) */
-    #screenToast {
-      position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
-      width: calc(100% - 24px); max-width: 496px; z-index: 9999;
-      display: none; align-items: flex-start; justify-content: space-between; gap: 10px;
-      padding: 13px 14px; border-radius: 14px; font-size: 0.9rem; font-weight: 700;
-      line-height: 1.4; box-shadow: 0 10px 25px rgba(15, 37, 55, 0.25);
-    }
-    #screenToast.show { display: flex; }
-    #screenToast.success { background: #14532d; color: #dcfce7; border: 1.5px solid #4ade80; }
-    #screenToast.error { background: #7f1d1d; color: #fee2e2; border: 1.5px solid #f87171; }
-    #screenToast.info { background: #0f2537; color: #f8fafc; border: 1.5px solid #38bdf8; }
-    #screenToast button {
-      background: transparent; border: none; color: inherit; font-size: 1.05rem;
-      font-weight: 800; cursor: pointer; padding: 0 4px; line-height: 1;
-    }
-
-    .container { max-width: 520px; margin: 16px auto; padding: 0 12px; }
-    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
-    .tab-btn {
-      background: #fff; border: 1.5px solid #dce2ea; border-radius: 14px;
-      padding: 11px 6px; font-size: 0.85rem; font-weight: 700; color: #1b2638;
-      cursor: pointer; text-align: center;
-    }
-    .tab-btn.active { background: #0f2537; color: #fff; border-color: #0f2537; }
-
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; padding: 16px; background: #f4f6f8; color: #1f2937; }
     .card {
-      background: #fff; border-radius: 18px; padding: 18px;
-      box-shadow: 0 4px 16px rgba(15, 37, 55, 0.07);
+      max-width: 520px; margin: 0 auto; background: #ffffff;
+      border-radius: 14px; padding: 20px; box-shadow: 0 6px 24px rgba(0,0,0,0.08);
     }
-    .card h2 { font-size: 1.1rem; margin-bottom: 14px; color: #0f2537; }
-    .form-group { margin-bottom: 12px; }
-    label { display: block; font-size: 0.86rem; font-weight: 700; margin-bottom: 5px; color: #334155; }
-    input, select, textarea {
-      width: 100%; padding: 11px 12px; border: 1.5px solid #cbd5e1;
-      border-radius: 12px; font-size: 0.94rem; background: #f8fafc; color: #0f172a;
+    h1 { margin: 0 0 6px; font-size: 1.4rem; color: #0f766e; }
+    .sub { margin: 0 0 18px; font-size: 0.9rem; color: #4b5563; }
+    label { display: block; margin-top: 12px; font-weight: 600; font-size: 0.9rem; }
+    input, select {
+      width: 100%; margin-top: 6px; padding: 11px 12px;
+      border: 1px solid #cbd5e1; border-radius: 8px; font-size: 1rem;
     }
-    input:focus, select:focus, textarea:focus { outline: none; border-color: #0f2537; background: #fff; }
-
-    .price-box {
-      background: #fff7ed; border: 1.5px dashed #f97316; border-radius: 12px;
-      padding: 12px 13px; margin: 12px 0; font-weight: 700;
+    .fare-box {
+      margin-top: 18px; padding: 14px; border-radius: 10px;
+      background: #f0fdfa; border: 1px solid #99f6e4;
     }
-    .price-top { display: flex; justify-content: space-between; align-items: center; }
-    .price-top span:last-child { color: #ea580c; font-size: 1.08rem; }
-    .price-note { font-size: 0.76rem; color: #7c2d12; font-weight: 600; margin-top: 4px; }
-
-    .submit-btn {
-      width: 100%; background: #ea580c; color: #fff; border: none;
-      border-radius: 14px; padding: 13px; font-size: 0.98rem; font-weight: 700;
-      cursor: pointer;
+    .fare-label { font-size: 0.85rem; color: #0f766e; }
+    .fare-price { font-size: 1.6rem; font-weight: 700; margin: 4px 0; color: #111827; }
+    .fare-note { font-size: 0.88rem; color: #374151; }
+    .btn {
+      width: 100%; margin-top: 16px; padding: 13px; border: none;
+      border-radius: 10px; background: #ea580c; color: #fff;
+      font-size: 1rem; font-weight: 700; cursor: pointer;
     }
-    .submit-btn:disabled { opacity: 0.6; cursor: not-allowed; }
-    .submit-btn.secondary { background: #0f2537; }
-
-    .alert {
-      margin-top: 12px; padding: 11px 13px; border-radius: 12px;
-      font-size: 0.88rem; font-weight: 600; display: none; line-height: 1.45;
-      word-break: break-word;
+    .btn:hover { background: #c2410c; }
+    .gps-btn {
+      width: 100%; margin-top: 10px; padding: 10px; border: 1px solid #0f766e;
+      border-radius: 10px; background: #fff; color: #0f766e;
+      font-size: 0.92rem; font-weight: 600; cursor: pointer;
     }
-    .alert.success { display: block; background: #dcfce7; color: #166534; border: 1px solid #86efac; }
-    .alert.error { display: block; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
-
-    .hidden { display: none; }
-    .admin-item {
-      border: 1px solid #e2e8f0; border-radius: 14px; padding: 12px;
-      margin-bottom: 11px; background: #f8fafc; font-size: 0.86rem; line-height: 1.45;
-    }
-    .admin-item strong { color: #0f2537; }
-    .food-tag {
-      display: inline-block; background: #ffedd5; color: #9a3412;
-      padding: 2px 8px; border-radius: 6px; font-size: 0.76rem; font-weight: 700;
-      margin-top: 4px;
-    }
-
-    .status-pill {
-      display: inline-block; padding: 2px 8px; border-radius: 999px;
-      font-size: 0.76rem; font-weight: 700; text-transform: uppercase;
-    }
-    .st-pending { background: #fef3c7; color: #92400e; }
-    .st-assigned { background: #dbeafe; color: #1e40af; }
-    .st-completed, .st-available, .st-approved { background: #dcfce7; color: #166534; }
-    .st-cancelled, .st-busy { background: #fee2e2; color: #991b1b; }
-
-    .contact-row { display: flex; gap: 6px; margin-top: 7px; flex-wrap: wrap; }
-    .contact-link {
-      display: inline-block; text-decoration: none; padding: 6px 10px;
-      border-radius: 8px; font-size: 0.78rem; font-weight: 700;
-      background: #e2e8f0; color: #0f172a;
-    }
-    .contact-link.call { background: #dcfce7; color: #166534; }
-    .contact-link.sms { background: #dbeafe; color: #1e40af; }
-
-    .dispatch-controls {
-      margin-top: 9px; padding-top: 9px; border-top: 1px dashed #cbd5e1;
-      display: flex; flex-direction: column; gap: 7px;
-    }
-    .action-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-    .mini-btn {
-      border: none; border-radius: 9px; padding: 8px 6px;
-      font-size: 0.78rem; font-weight: 700; cursor: pointer; color: #fff;
-    }
-    .btn-assign, .btn-available { background: #1d4ed8; }
-    .btn-complete, .btn-approved { background: #15803d; }
-    .btn-cancel, .btn-busy { background: #b91c1c; }
+    .status { margin-top: 12px; font-size: 0.9rem; color: #065f46; min-height: 20px; }
   </style>
 </head>
 <body>
+  <div class="card">
+    <h1>ጉዞ ፖፕለስ (Guzo Poplus)</h1>
+    <p class="sub">የጉዞ እና የምግብ ድሊቬሪ — በGPS ርቀት የሚሰላ ታሪፍ</p>
 
-<div id="screenToast" role="alert" aria-live="polite">
-  <span id="screenToastText"></span>
-  <button type="button" aria-label="ዝጋ" onclick="hideScreenToast()">✕</button>
-</div>
+    <label for="rideType">የአገልግሎት ዓይነት</label>
+    <select id="rideType" onchange="updatePrice()">
+      <option value="የከተማ ጉዞ" data-base="150" data-mult="1">የከተማ ጉዞ (መነሻ 150 ብር)</option>
+      <option value="ፕሪሚየም" data-base="150" data-mult="1.4">ፕሪሚየም ጉዞ (1.4x)</option>
+      <option value="የምግብ ድሊቬሪ" data-base="120" data-mult="1">የምግብ ድሊቬሪ (መነሻ 120 ብር)</option>
+    </select>
 
-<header>
-  <div class="brand">
-    <img src="/icon-512x512.png" alt="Guzo Poplus" />
-    <div>
-      <h1>ጉዞ ፖፕለስ</h1>
-      <p>ጉዞ እና የምግብ ድሊቬሪ</p>
+    <label for="pickup">መነሻ ቦታ (ወይም lat,lng)</label>
+    <input id="pickup" type="text" placeholder="ለምሳሌ: ጎተራ፣ ቦሌ፣ ሜክሲኮ" oninput="updatePrice()" />
+
+    <label for="dropoff">መድረሻ ቦታ (ወይም lat,lng)</label>
+    <input id="dropoff" type="text" placeholder="ለምሳሌ: ሳሪስ፣ አራብሳ፣ አያት" oninput="updatePrice()" />
+
+    <button type="button" class="gps-btn" onclick="useCurrentGps()">የአሁኑን GPS መነሻ ተጠቀም</button>
+
+    <div class="fare-box">
+      <div class="fare-label">የሚከፈል ዋጋ</div>
+      <div id="priceDisplay" class="fare-price">150 ብር</div>
+      <div id="priceNote" class="fare-note">መሠረታዊ የከተማ ታሪፍ</div>
     </div>
-  </div>
-  <div id="serverStatus" class="status-badge">በመገናኛት ላይ...</div>
-</header>
 
-<div class="container">
-  <div class="tabs">
-    <button type="button" id="btn-tab-book" class="tab-btn active" onclick="switchTab('book')">🚖 ጉዞ / ምግብ</button>
-    <button type="button" id="btn-tab-driver" class="tab-btn" onclick="switchTab('driver')">🚗 ሹፌር ይመዝገቡ</button>
-    <button type="button" id="btn-tab-admin" class="tab-btn" onclick="switchTab('admin')">🔐 አስተዳደር</button>
+    <button type="button" class="btn" onclick="submitRequest()">ትዕዛዝ ይላኩ</button>
+    <div id="statusMsg" class="status"></div>
   </div>
 
-  <!-- 1. ጉዞ እና ምግብ ድሊቬሪ ማዘዣ -->
-  <div id="tab-book" class="card">
-    <h2 id="formHeading">🚖 ጉዞ ወይም ምግብ ይዘዙ</h2>
-    <form id="bookingForm">
-      <div class="form-group">
-        <label for="rideType">የአገልግሎት አይነት</label>
-        <select id="rideType" onchange="onServiceTypeChange()">
-          <option value="የጋራ ጉዞ" data-base="150" data-mult="1">🚖 የጋራ ጉዞ (መነሻ 150 ብር)</option>
-          <option value="የግል ጉዞ" data-base="350" data-mult="1.5">🚘 የግል ጉዞ (መነሻ 350 ብር)</option>
-          <option value="የቤተሰብ / ቫን" data-base="600" data-mult="2">🚐 የቤተሰብ / ቫን (መነሻ 600 ብር)</option>
-          <option value="የምግብ ድሊቬሪ" data-base="120" data-mult="0.8">🍔 የምግብ ድሊቬሪ (መነሻ 120 ብር)</option>
-        </select>
-      </div>
-
-      <div class="form-group">
-        <label id="pickupLabel" for="pickup">መነሻ ቦታ</label>
-        <input type="text" id="pickup" list="addisLocations" placeholder="ለምሳሌ፡ ጎተራ" oninput="updatePrice()" required />
-      </div>
-
-      <div class="form-group">
-        <label id="dropoffLabel" for="dropoff">መድረሻ ቦታ</label>
-        <input type="text" id="dropoff" list="addisLocations" placeholder="ለምሳሌ፡ ቦሌ" oninput="updatePrice()" required />
-      </div>
-
-      <div id="foodDetailsGroup" class="form-group hidden">
-        <label for="orderDetails">🍔 የምግብ ዝርዝር / ትዕዛዝ ማስታወሻ</label>
-        <textarea id="orderDetails" rows="2" placeholder="ለምሳሌ፡ 2 በርገር እና 1 ውሃ ከቦሌ ካፌ"></textarea>
-      </div>
-
-      <datalist id="addisLocations">
-        <option value="ጎተራ"></option>
-        <option value="ቦሌ"></option>
-        <option value="መርካቶ"></option>
-        <option value="ፒያሳ"></option>
-        <option value="ሜክሲኮ"></option>
-        <option value="ካዛንቺስ"></option>
-        <option value="4 ኪሎ"></option>
-        <option value="6 ኪሎ"></option>
-        <option value="አያት"></option>
-        <option value="CMC"></option>
-        <option value="ሳሪስ"></option>
-        <option value="ለቡ"></option>
-      </datalist>
-
-      <div class="form-group">
-        <label for="passengerPhone">ስልክ ቁጥር</label>
-        <input type="tel" id="passengerPhone" placeholder="09XXXXXXXX" required />
-      </div>
-
-      <div class="price-box">
-        <div class="price-top">
-          <span id="priceTitle">የሚከፈል ዋጋ:</span>
-          <span id="priceDisplay">150 ብር</span>
-        </div>
-        <div id="priceNote" class="price-note">መሠረታዊ የከተማ ታሪፍ</div>
-      </div>
-
-      <button type="submit" id="bookBtn" class="submit-btn">ትዕዛዝ ይላኩ</button>
-      <div id="bookAlert" class="alert"></div>
-    </form>
-  </div>
-
-  <!-- 2. የሹፌር ምዝገባ -->
-  <div id="tab-driver" class="card hidden">
-    <h2>🚗 ሹፌር / ድሊቬሪ ይመዝገቡ</h2>
-    <form id="driverForm">
-      <div class="form-group">
-        <label for="driverName">ሙሉ ስም</label>
-        <input type="text" id="driverName" placeholder="ለምሳሌ፡ አበራ ከበደ" required />
-      </div>
-      <div class="form-group">
-        <label for="driverPhone">ስልክ ቁጥር</label>
-        <input type="tel" id="driverPhone" placeholder="09XXXXXXXX" required />
-      </div>
-      <div class="form-group">
-        <label for="plateNumber">የመኪና / ሞተር ታርጋ ቁጥር</label>
-        <input type="text" id="plateNumber" placeholder="ለምሳሌ፡ 3AA 12345" required />
-      </div>
-      <div class="form-group">
-        <label for="licenseNumber">የመንጃ ፈቃድ ቁጥር</label>
-        <input type="text" id="licenseNumber" placeholder="ለምሳሌ፡ 03 04567" required />
-      </div>
-      <div class="form-group">
-        <label for="carModel">የተሽከርካሪ አይነት</label>
-        <input type="text" id="carModel" placeholder="ለምሳሌ፡ Toyota Vitz ወይም ሞተር ሳይክል" />
-      </div>
-      <button type="submit" id="driverBtn" class="submit-btn secondary">ይመዝገቡ</button>
-      <div id="driverAlert" class="alert"></div>
-    </form>
-  </div>
-
-  <!-- 3. አስተዳደር -->
-  <div id="tab-admin" class="card hidden">
-    <h2>🔐 የአስተዳዳሪ ቁጥጥር</h2>
-    <div id="adminLoginBox">
-      <div class="form-group">
-        <label for="adminPin">የአስተዳዳሪ ሚስጥር ቁጥር (PIN)</label>
-        <input type="password" id="adminPin" placeholder="PIN ያስገቡ" />
-      </div>
-      <button type="button" id="adminBtn" class="submit-btn secondary" onclick="loadAdminData()">ግባ እና ዝርዝር አሳይ</button>
-      <div id="adminAlert" class="alert"></div>
-    </div>
-    <div id="adminDashboard" class="hidden">
-      <button type="button" class="submit-btn" style="padding:9px;font-size:0.88rem;margin-bottom:10px;" onclick="loadAdminData()">🔄 ዝርዝር አድስ</button>
-      <div id="adminActionAlert" class="alert"></div>
-      <h3 style="margin: 8px 0 6px; font-size:0.98rem;">📋 የተመዘገቡ ጉዞዎች እና ድሊቬሪዎች</h3>
-      <div id="adminBookingsList"></div>
-      <h3 style="margin: 14px 0 6px; font-size:0.98rem;">🚖 የተመዘገቡ ሹፌሮች</h3>
-      <div id="adminDriversList"></div>
-    </div>
-  </div>
-</div>
-
-<script>
-  const API_BASE = window.location.origin;
-  let toastTimer = null;
-
-  function showScreenToast(msg, type = 'info', durationMs = 4500) {
-    const toast = document.getElementById('screenToast');
-    const textEl = document.getElementById('screenToastText');
-    if (!toast || !textEl) return;
-
-    textEl.textContent = msg;
-    toast.className = 'show ' + type;
-
-    if (toastTimer) clearTimeout(toastTimer);
-    if (durationMs > 0) {
-      toastTimer = setTimeout(() => hideScreenToast(), durationMs);
-    }
-  }
-
-  function hideScreenToast() {
-    const toast = document.getElementById('screenToast');
-    if (toast) toast.className = '';
-    if (toastTimer) clearTimeout(toastTimer);
-  }
-
-  function onServiceTypeChange() {
-    const sel = document.getElementById('rideType');
-    const isFood = sel.value === 'የምግብ ድሊቬሪ';
-
-    document.getElementById('foodDetailsGroup').classList.toggle('hidden', !isFood);
-    document.getElementById('pickupLabel').textContent = isFood ? 'ምግብ ቤት / መነሻ ቦታ' : 'መነሻ ቦታ';
-    document.getElementById('pickup').placeholder = isFood ? 'ለምሳሌ፡ ቦሌ ካፌ / ምግብ ቤት' : 'ለምሳሌ፡ ጎተራ';
-    document.getElementById('dropoffLabel').textContent = isFood ? 'የመድረሻ አድራሻ (ቤት / ቢሮ)' : 'መድረሻ ቦታ';
-    document.getElementById('dropoff').placeholder = isFood ? 'ለምሳሌ፡ ጎተራ ኮንዶሚኒየም' : 'ለምሳሌ፡ ቦሌ';
-    document.getElementById('priceTitle').textContent = isFood ? 'የድሊቬሪ አገልግሎት ዋጋ:' : 'የሚከፈል ዋጋ:';
-    document.getElementById('bookBtn').textContent = isFood ? '🍔 የምግብ ድሊቬሪ ይዘዙ' : '🚖 ጉዞ ይዘዙ';
-
-    updatePrice();
-  }
-const PLACE_COORDS = {
-  "ጎተራ": { lat: 8.9935, lng: 38.7654 },
-  "ሳሪስ": { lat: 8.9522, lng: 38.7428 },
-  "አራብሳ": { lat: 9.0185, lng: 38.8752 },
-  "ቦሌ": { lat: 8.9956, lng: 38.7869 },
-  "አያት": { lat: 9.0205, lng: 38.8435 },
-  "ሜክሲኮ": { lat: 9.0128, lng: 38.7484 },
-  "ፒያሳ": { lat: 9.0358, lng: 38.7525 },
-  "4 ኪሎ": { lat: 9.0315, lng: 38.7628 },
-  "6 ኪሎ": { lat: 9.0468, lng: 38.7612 },
-  "cmc": { lat: 9.0195, lng: 38.8542 },
-  "ካዛንቺስ": { lat: 9.0165, lng: 38.7658 }
-};
-
-let gpsCoords = null;
-let lastCalcMeta = { total: 150, distanceKm: null, usedGps: false };
-
-function requestCurrentGps(targetInputId = "pickup") {
-  if (!navigator.geolocation) return;
-  navigator.geolocation.getCurrentPosition(
-    (pos) => {
-      gpsCoords = {
-        lat: Number(pos.coords.latitude.toFixed(6)),
-        lng: Number(pos.coords.longitude.toFixed(6))
-      };
-      const input = document.getElementById(targetInputId);
-      if (input && !input.value.trim()) {
-        input.value = `${gpsCoords.lat}, ${gpsCoords.lng}`;
-      }
-      updatePrice();
-    },
-    () => {},
-    { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
-  );
-}
-
-function parseCoords(text) {
-  if (!text) return null;
-  const trimmed = text.trim();
-  const parts = trimmed.split(",").map((s) => Number(s.trim()));
-  if (parts.length === 2 && !Number.isNaN(parts[0]) && !Number.isNaN(parts[1])) {
-    return { lat: parts[0], lng: parts[1] };
-  }
-  const lower = trimmed.toLowerCase();
-  for (const [name, coords] of Object.entries(PLACE_COORDS)) {
-    if (lower.includes(name.toLowerCase())) return coords;
-  }
-  return null;
-}
-
-function haversineKm(a, b) {
-  const R = 6371;
-  const toRad = (d) => (d * Math.PI) / 180;
-  const dLat = toRad(b.lat - a.lat);
-  const dLng = toRad(b.lng - a.lng);
-  const s1 = Math.sin(dLat / 2);
-  const s2 = Math.sin(dLng / 2);
-  const h = s1 * s1 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * s2 * s2;
-  return 2 * R * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
-}
-
-function calculateFare() {
-  const sel = document.getElementById("rideType");
-  const opt = sel.options[sel.selectedIndex];
-  const basePrice = Number(opt.getAttribute("data-base")) || 150;
-  const mult = Number(opt.getAttribute("data-mult")) || 1;
-  const isFood = sel.value === "የምግብ ድሊቬሪ";
-
-  const pText = document.getElementById("pickup").value.trim();
-  const dText = document.getElementById("dropoff").value.trim();
-
-  const pCoords = parseCoords(pText) || gpsCoords;
-  const dCoords = parseCoords(dText);
-
-  if (pCoords && dCoords) {
-    const rawKm = haversineKm(pCoords, dCoords);
-    const distanceKm = Number(rawKm.toFixed(2));
-    const perKmRate = isFood ? 15 : 20;
-    const total = Math.max(
-      Math.round(basePrice * mult),
-      Math.round((basePrice + distanceKm * perKmRate) * mult)
-    );
-    const note = isFood
-      ? `GPS ርቀት: ${distanceKm} ኪ.ሜ — የምግብ ድሊቬሪ ታሪፍ`
-      : `GPS ርቀት: ${distanceKm} ኪ.ሜ — ${pText || "መነሻ"} → ${dText || "መድረሻ"}`;
-
-    lastCalcMeta = { total, distanceKm, usedGps: true, pickupCoords: pCoords, dropoffCoords: dCoords };
-    return { total, note };
-  }
-
-  const total = Math.round(basePrice * mult);
-  const note = isFood
-    ? "መሠረታዊ የምግብ ድሊቬሪ ታሪፍ"
-    : "መሠረታዊ የከተማ ታሪፍ (ለትክክለኛ ርቀት መነሻና መድረሻ ያስገቡ ወይም GPS ይጠቀሙ)";
-
-  lastCalcMeta = { total, distanceKm: null, usedGps: false, pickupCoords: pCoords, dropoffCoords: dCoords };
-  return { total, note };
-}
-
-  
-
-  function calculateFare() {
-    const sel = document.getElementById('rideType');
-    const opt = sel.options[sel.selectedIndex];
-    const basePrice = Number(opt.getAttribute('data-base') || 150);
-    const mult = Number(opt.getAttribute('data-mult') || 1);
-    const isFood = sel.value === 'የምግብ ድሊቬሪ';
-
-    const p = document.getElementById('pickup').value.trim().toLowerCase();
-    const d = document.getElementById('dropoff').value.trim().toLowerCase();
-
-    let extra = 0;
-    let routeMatched = false;
-
-    if (p && d && p !== d) {
-      const key = `${p}-${d}`;
-      if (ROUTE_SURCHARGE[key] !== undefined) {
-        extra = Math.round(ROUTE_SURCHARGE[key] * mult);
-        routeMatched = true;
-      } else {
-        extra = Math.round(40 * mult);
-        routeMatched = true;
-      }
-    }
-
-    const total = basePrice + extra;
-    let note = isFood ? 'መሠረታዊ የድሊቬሪ ታሪፍ (የምግብ ዋጋ ሳይጨምር)' : 'መሠረታዊ የከተማ ታሪፍ';
-    if (routeMatched) {
-      note = `መስመር (${document.getElementById('pickup').value.trim()} ➝ ${document.getElementById('dropoff').value.trim()}) ተካቷል` +
-             (isFood ? ' (የድሊቬሪ ዋጋ ብቻ)' : '');
-    }
-
-    return { total, note };
-  }
-
-  function updatePrice() {
-    const { total, note } = calculateFare();
-    document.getElementById('priceDisplay').textContent = total + ' ብር';
-    document.getElementById('priceNote').textContent = note;
-  }
-
-  function switchTab(tab) {
-    ['book', 'driver', 'admin'].forEach(t => {
-      document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
-      document.getElementById('btn-tab-' + t).classList.toggle('active', t === tab);
-    });
-  }
-const payload = {
-  pickup: document.getElementById("pickup").value.trim(),
-  dropoff: document.getElementById("dropoff").value.trim(),
-  pickupCoords: lastCalcMeta.pickupCoords || null,
-  dropoffCoords: lastCalcMeta.dropoffCoords || null,
-  distanceKm: lastCalcMeta.distanceKm,
-  usedGps: lastCalcMeta.usedGps,
-  rideType: isFood && orderDetails ? `የምግብ ድሊቬሪ — ${orderDetails}` : sel.value,
-  orderDetails,
-  price: total,
-  phone: document.getElementById("passengerPhone").value.trim(),
-  source: isFood ? "web-food-delivery" : "web"
-};
-
-  function showAlert(id, msg, type) {
-    const el = document.getElementById(id);
-    el.className = 'alert ' + type;
-    el.textContent = msg;
-  }
-
-  function escapeAttr(str) {
-    return String(str || '').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  }
-
-  function cleanPhone(raw) {
-    return String(raw || '').replace(/[^0-9+]/g, '');
-  }
-
-  function statusClass(st) {
-    const s = (st || 'pending').toLowerCase();
-    if (s === 'assigned') return 'status-pill st-assigned';
-    if (s === 'completed') return 'status-pill st-completed';
-    if (s === 'available') return 'status-pill st-available';
-    if (s === 'approved') return 'status-pill st-approved';
-    if (s === 'busy') return 'status-pill st-busy';
-    if (s === 'cancelled') return 'status-pill st-cancelled';
-    return 'status-pill st-pending';
-  }
-
-  async function checkHealth() {
-    const badge = document.getElementById('serverStatus');
-    try {
-      const res = await fetch(`${API_BASE}/health?_=${Date.now()}`, { cache: 'no-store' });
-      const data = await res.json();
-      if (res.ok && data && data.ok) {
-        badge.textContent = '🟢 ዝግጁ ነው';
-        badge.className = 'status-badge ok';
-      } else {
-        badge.textContent = '🟡 በመጠባበቅ ላይ';
-      }
-    } catch (e) {
-      badge.textContent = '🔴 ግንኙነት የለም';
-      badge.className = 'status-badge err';
-    }
-  }
-
-  document.getElementById('bookingForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const btn = document.getElementById('bookBtn');
-    btn.disabled = true;
-    btn.textContent = 'በመላክ ላይ...';
-
-    const sel = document.getElementById('rideType');
-    const isFood = sel.value === 'የምግብ ድሊቬሪ';
-    const { total } = calculateFare();
-    const orderDetails = document.getElementById('orderDetails').value.trim();
-
-    const payload = {
-      pickup: document.getElementById('pickup').value.trim(),
-      dropoff: document.getElementById('dropoff').value.trim(),
-      rideType: isFood && orderDetails ? `የምግብ ድሊቬሪ — ${orderDetails}` : sel.value,
-      orderDetails,
-      price: total,
-      phone: document.getElementById('passengerPhone').value.trim(),
-      source: isFood ? 'web-food-delivery' : 'web'
+  <script>
+    const PLACE_COORDS = {
+      "ጎተራ": { lat: 8.9935, lng: 38.7654 },
+      "ሳሪስ": { lat: 8.9522, lng: 38.7428 },
+      "አራብሳ": { lat: 9.0185, lng: 38.8752 },
+      "ቦሌ": { lat: 8.9956, lng: 38.7869 },
+      "አያት": { lat: 9.0205, lng: 38.8435 },
+      "ሜክሲኮ": { lat: 9.0128, lng: 38.7484 },
+      "ፒያሳ": { lat: 9.0358, lng: 38.7525 },
+      "4 ኪሎ": { lat: 9.0315, lng: 38.7628 },
+      "6 ኪሎ": { lat: 9.0468, lng: 38.7612 },
+      "cmc": { lat: 9.0195, lng: 38.8542 },
+      "ካዛንቺስ": { lat: 9.0165, lng: 38.7658 }
     };
 
-    try {
-      const res = await fetch(`${API_BASE}/api/bookings`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      const text = await res.text();
-      let data = {};
-      try { data = JSON.parse(text); } catch (_) {}
-
-      if (res.ok && data.ok !== false) {
-        const label = isFood ? 'የምግብ ድሊቬሪ ትዕዛዝዎ' : 'የጉዞ ትዕዛዝዎ';
-        const okMsg = `✅ ${label} (${total} ብር) በተሳካ ሁኔታ ተልኳል!`;
-        showAlert('bookAlert', okMsg + ' ወደ ቴሌግራምም ደርሷል።', 'success');
-        showScreenToast(okMsg, 'success');
-        document.getElementById('bookingForm').reset();
-        onServiceTypeChange();
-      } else {
-        const errMsg = `❌ ስህተት (${res.status}): ` + (data.error || text || 'ትዕዛዙ አልተላከም');
-        showAlert('bookAlert', errMsg, 'error');
-        showScreenToast(errMsg, 'error');
-      }
-    } catch (err) {
-      const netMsg = '❌ የኔትወርክ ስህተት: ' + err.message;
-      showAlert('bookAlert', netMsg, 'error');
-      showScreenToast(netMsg, 'error');
-    } finally {
-      btn.disabled = false;
-      onServiceTypeChange();
-    }
-  });
-
-  document.getElementById('driverForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const btn = document.getElementById('driverBtn');
-    btn.disabled = true;
-    btn.textContent = 'በመመዝገብ ላይ...';
-
-    const payload = {
-      name: document.getElementById('driverName').value.trim(),
-      phone: document.getElementById('driverPhone').value.trim(),
-      plateNumber: document.getElementById('plateNumber').value.trim(),
-      licenseNumber: document.getElementById('licenseNumber').value.trim(),
-      carModel: document.getElementById('carModel').value.trim(),
-      source: 'web'
+    let gpsCoords = null;
+    let lastCalcMeta = {
+      total: 150,
+      distanceKm: null,
+      usedGps: false
     };
 
-    try {
-      const res = await fetch(`${API_BASE}/api/drivers`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      const text = await res.text();
-      let data = {};
-      try { data = JSON.parse(text); } catch (_) {}
-
-      if (res.ok && data.ok !== false) {
-        const okMsg = '✅ የሹፌር ምዝገባዎ ተሳክቷል! ወደ ቴሌግራምም ተልኳል።';
-        showAlert('driverAlert', okMsg, 'success');
-        showScreenToast(okMsg, 'success');
-        document.getElementById('driverForm').reset();
-      } else {
-        const errMsg = `❌ ስህተት (${res.status}): ` + (data.error || text || 'ምዝገባው አልተሳካም');
-        showAlert('driverAlert', errMsg, 'error');
-        showScreenToast(errMsg, 'error');
+    function parseCoords(text) {
+      if (!text) return null;
+      const parts = text.trim().split(",").map((x) => Number(x.trim()));
+      if (parts.length === 2 && !Number.isNaN(parts[0]) && !Number.isNaN(parts[1])) {
+        return { lat: parts[0], lng: parts[1] };
       }
-    } catch (err) {
-      const netMsg = '❌ የኔትወርክ ስህተት: ' + err.message;
-      showAlert('driverAlert', netMsg, 'error');
-      showScreenToast(netMsg, 'error');
-    } finally {
-      btn.disabled = false;
-      btn.textContent = 'ይመዝገቡ';
-    }
-  });
-
-  async function updateBookingStatus(bookingId, newStatus) {
-    const selectEl = document.getElementById('driver-select-' + bookingId);
-    const chosenDriver = selectEl ? selectEl.value.trim() : '';
-
-    if (newStatus === 'assigned' && !chosenDriver) {
-      const msg = '❌ እባክዎ ሹፌር መመደብ (assigned) ከማለትዎ በፊት ከዝርዝሩ ሹፌር ይምረጡ።';
-      showAlert('adminActionAlert', msg, 'error');
-      showScreenToast(msg, 'error');
-      return;
-    }
-
-    try {
-      const res = await fetch(`${API_BASE}/api/bookings/${encodeURIComponent(bookingId)}/status`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          status: newStatus,
-          assignedDriver: chosenDriver
-        })
-      });
-      const data = await res.json();
-      if (res.ok && data.ok !== false) {
-        const msg = `✅ የትዕዛዝ ሁኔታ ወደ "${newStatus}" ተቀይሯል!`;
-        showAlert('adminActionAlert', msg, 'success');
-        showScreenToast(msg, 'success');
-        await loadAdminData();
-      } else {
-        const msg = '❌ ማዘመን አልተቻለም: ' + (data.error || res.status);
-        showAlert('adminActionAlert', msg, 'error');
-        showScreenToast(msg, 'error');
+      const lower = text.trim().toLowerCase();
+      for (const [name, coords] of Object.entries(PLACE_COORDS)) {
+        if (lower.includes(name.toLowerCase())) return coords;
       }
-    } catch (err) {
-      const msg = '❌ የኔትወርክ ስህተት: ' + err.message;
-      showAlert('adminActionAlert', msg, 'error');
-      showScreenToast(msg, 'error');
+      return null;
     }
-  }
 
-  async function updateDriverStatus(driverId, newStatus) {
-    try {
-      const res = await fetch(`${API_BASE}/api/drivers/${encodeURIComponent(driverId)}/status`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: newStatus })
-      });
-      const data = await res.json();
-      if (res.ok && data.ok !== false) {
-        const msg = `✅ የሹፌር ሁኔታ ወደ "${newStatus}" ተቀይሯል!`;
-        showAlert('adminActionAlert', msg, 'success');
-        showScreenToast(msg, 'success');
-        await loadAdminData();
-      } else {
-        const msg = '❌ የሹፌር ሁኔታ ማዘመን አልተቻለም: ' + (data.error || res.status);
-        showAlert('adminActionAlert', msg, 'error');
-        showScreenToast(msg, 'error');
+    function haversineKm(a, b) {
+      const R = 6371;
+      const toRad = (d) => (d * Math.PI) / 180;
+      const dLat = toRad(b.lat - a.lat);
+      const dLng = toRad(b.lng - a.lng);
+      const s1 = Math.sin(dLat / 2);
+      const s2 = Math.sin(dLng / 2);
+      const h = s1 * s1 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * s2 * s2;
+      return 2 * R * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+    }
+
+    function calculateFare() {
+      const sel = document.getElementById("rideType");
+      const opt = sel && sel.options ? sel.options[sel.selectedIndex] : null;
+      const basePrice = Number(opt && opt.getAttribute("data-base")) || 150;
+      const mult = Number(opt && opt.getAttribute("data-mult")) || 1;
+      const isFood = (sel && sel.value) === "የምግብ ድሊቬሪ";
+
+      const pText = ((document.getElementById("pickup") || {}).value || "").trim();
+      const dText = ((document.getElementById("dropoff") || {}).value || "").trim();
+
+      const pCoords = parseCoords(pText) || gpsCoords;
+      const dCoords = parseCoords(dText);
+
+      if (pCoords && dCoords) {
+        const distanceKm = Number(haversineKm(pCoords, dCoords).toFixed(2));
+        const perKmRate = isFood ? 15 : 20;
+        const total = Math.max(
+          Math.round(basePrice * mult),
+          Math.round((basePrice + distanceKm * perKmRate) * mult)
+        );
+        const note = isFood
+          ? "GPS ርቀት: " + distanceKm + " ኪ.ሜ — የምግብ ድሊቬሪ ታሪፍ"
+          : "GPS ርቀት: " + distanceKm + " ኪ.ሜ — " + (pText || "መነሻ") + " → " + (dText || "መድረሻ");
+
+        lastCalcMeta = { total, distanceKm, usedGps: true };
+        return { total, note };
       }
-    } catch (err) {
-      const msg = '❌ የኔትወርክ ስህተት: ' + err.message;
-      showAlert('adminActionAlert', msg, 'error');
-      showScreenToast(msg, 'error');
-    }
-  }
 
-  async function loadAdminData() {
-    const pin = document.getElementById('adminPin').value.trim();
-    if (!pin) {
-      const msg = '❌ እባክዎ የአስተዳዳሪ PIN ቁጥር ያስገቡ።';
-      showAlert('adminAlert', msg, 'error');
-      showScreenToast(msg, 'error');
-      return;
+      const total = Math.round(basePrice * mult);
+      const note = isFood ? "መሠረታዊ የምግብ ድሊቬሪ ታሪፍ" : "መሠረታዊ የከተማ ታሪፍ";
+      lastCalcMeta = { total, distanceKm: null, usedGps: false };
+      return { total, note };
     }
 
-    try {
-      const authRes = await fetch(`${API_BASE}/api/admin/verify`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pin })
-      });
-      const authData = await authRes.json();
-      if (!authRes.ok || !authData.ok) {
-        const msg = '❌ የተሳሳተ PIN ቁጥር ነው።';
-        showAlert('adminAlert', msg, 'error');
-        showScreenToast(msg, 'error');
-        document.getElementById('adminDashboard').classList.add('hidden');
+    function updatePrice() {
+      const { total, note } = calculateFare();
+      const priceEl = document.getElementById("priceDisplay");
+      const noteEl = document.getElementById("priceNote");
+      if (priceEl) priceEl.textContent = total + " ብር";
+      if (noteEl) noteEl.textContent = note;
+    }
+
+    function useCurrentGps() {
+      const statusEl = document.getElementById("statusMsg");
+      if (!navigator.geolocation) {
+        if (statusEl) statusEl.textContent = "አሳሹ GPSን አይደግፍም።";
+        return;
+      }
+      if (statusEl) statusEl.textContent = "GPS በመፈለግ ላይ...";
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          gpsCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          const pickupEl = document.getElementById("pickup");
+          if (pickupEl && !pickupEl.value.trim()) {
+            pickupEl.value = gpsCoords.lat.toFixed(4) + ", " + gpsCoords.lng.toFixed(4);
+          }
+          updatePrice();
+          if (statusEl) statusEl.textContent = "የአሁኑ GPS መነሻ ተይዟል።";
+        },
+        () => {
+          if (statusEl) statusEl.textContent = "GPS ፈቃድ አልተሰጠም ወይም አልተገኘም።";
+        }
+      );
+    }
+
+    function submitRequest() {
+      const { total, note } = calculateFare();
+      const rideType = document.getElementById("rideType").value;
+      const pickup = document.getElementById("pickup").value.trim();
+      const dropoff = document.getElementById("dropoff").value.trim();
+      const statusEl = document.getElementById("statusMsg");
+
+      if (!pickup || !dropoff) {
+        if (statusEl) statusEl.textContent = "እባክዎ መነሻ እና መድረሻ ቦታ ያስገቡ።";
         return;
       }
 
-      document.getElementById('adminAlert').className = 'alert';
-      document.getElementById('adminDashboard').classList.remove('hidden');
-
-      const [bRes, dRes] = await Promise.all([
-        fetch(`${API_BASE}/api/bookings?_=${Date.now()}`, { cache: 'no-store' }),
-        fetch(`${API_BASE}/api/drivers?_=${Date.now()}`, { cache: 'no-store' })
-      ]);
-      const bData = await bRes.json();
-      const dData = await dRes.json();
-
-      const bookings = Array.isArray(bData) ? bData : (bData.bookings || []);
-      const drivers = Array.isArray(dData) ? dData : (dData.drivers || []);
-
-      const driverOptionsHtml = ['<option value="">-- ሹፌር / ድሊቬሪ ይምረጡ --</option>']
-        .concat(drivers.map(d => {
-          const label = `${d.name || 'ሹፌር'} (${d.plateNumber || ''}) - ${d.phone || ''}`;
-          return `<option value="${escapeAttr(label)}">${escapeAttr(label)}</option>`;
-        }))
-        .join('');
-
-      document.getElementById('adminBookingsList').innerHTML = bookings.length
-        ? bookings.slice(0, 30).map(b => {
-            const id = b._id || '';
-            const st = b.status || 'pending';
-            const rawPhone = cleanPhone(b.phone);
-            const isFood = String(b.rideType || '').includes('ድሊቬሪ');
-            const smsBody = encodeURIComponent(`ጉዞ ፖፕለስ: ትዕዛዝዎ (${b.pickup || ''} -> ${b.dropoff || ''}) ሁኔታ ${st} ነው።`);
-            return `
-              <div class="admin-item">
-                <strong>${escapeAttr(b.pickup || '-')} ➝ ${escapeAttr(b.dropoff || '-')}</strong>
-                <span class="${statusClass(st)}">${escapeAttr(st)}</span><br/>
-                ስልክ: ${escapeAttr(b.phone || '-')} | ዋጋ: ${b.price || 150} ብር<br/>
-                <span class="${isFood ? 'food-tag' : ''}">አይነት: ${escapeAttr(b.rideType || '-')}</span>
-                ${b.assignedDriver ? `<br/>🚗 የተመደበ: <b>${escapeAttr(b.assignedDriver)}</b>` : ''}
-                ${rawPhone ? `
-                  <div class="contact-row">
-                    <a class="contact-link call" href="tel:${escapeAttr(rawPhone)}">📞 ይደውሉ</a>
-                    <a class="contact-link sms" href="sms:${escapeAttr(rawPhone)}?body=${smsBody}">💬 SMS ይላኩ</a>
-                  </div>
-                ` : ''}
-                ${id ? `
-                  <div class="dispatch-controls">
-                    <select id="driver-select-${escapeAttr(id)}">${driverOptionsHtml}</select>
-                    <div class="action-row">
-                      <button type="button" class="mini-btn btn-assign" onclick="updateBookingStatus('${escapeAttr(id)}', 'assigned')">🚗 መድብ</button>
-                      <button type="button" class="mini-btn btn-complete" onclick="updateBookingStatus('${escapeAttr(id)}', 'completed')">✅ ተጠናቋል</button>
-                      <button type="button" class="mini-btn btn-cancel" onclick="updateBookingStatus('${escapeAttr(id)}', 'cancelled')">❌ ሰርዝ</button>
-                    </div>
-                  </div>
-                ` : ''}
-              </div>
-            `;
-          }).join('')
-        : '<p style="font-size:0.85rem;color:#64748b;">ምንም የተመዘገበ ትዕዛዝ የለም።</p>';
-
-      document.getElementById('adminDriversList').innerHTML = drivers.length
-        ? drivers.slice(0, 30).map(d => {
-            const id = d._id || '';
-            const st = d.status || 'available';
-            const rawPhone = cleanPhone(d.phone);
-            return `
-              <div class="admin-item">
-                <strong>${escapeAttr(d.name || '-')}</strong> (${escapeAttr(d.plateNumber || '-')})
-                <span class="${statusClass(st)}">${escapeAttr(st)}</span><br/>
-                ስልክ: ${escapeAttr(d.phone || '-')} | ፈቃድ: ${escapeAttr(d.licenseNumber || '-')}
-                ${d.carModel ? ` | ተሽከርካሪ: ${escapeAttr(d.carModel)}` : ''}
-                ${rawPhone ? `
-                  <div class="contact-row">
-                    <a class="contact-link call" href="tel:${escapeAttr(rawPhone)}">📞 ሹፌር ይደውሉ</a>
-                  </div>
-                ` : ''}
-                ${id ? `
-                  <div class="dispatch-controls">
-                    <div class="action-row">
-                      <button type="button" class="mini-btn btn-available" onclick="updateDriverStatus('${escapeAttr(id)}', 'available')">🟢 ዝግጁ (Available)</button>
-                      <button type="button" class="mini-btn btn-busy" onclick="updateDriverStatus('${escapeAttr(id)}', 'busy')">🔴 ስራ ላይ (Busy)</button>
-                      <button type="button" class="mini-btn btn-approved" onclick="updateDriverStatus('${escapeAttr(id)}', 'approved')">✅ ጸድቋል</button>
-                    </div>
-                  </div>
-                ` : ''}
-              </div>
-            `;
-          }).join('')
-        : '<p style="font-size:0.85rem;color:#64748b;">ምንም የተመዘገበ ሹፌር የለም።</p>';
-
-      showScreenToast('✅ የአስተዳዳሪ ዝርዝር ተዘምኗል።', 'info', 2500);
-    } catch (e) {
-      const msg = '❌ የአስተዳደር መረጃ መጫን አልተቻለም: ' + e.message;
-      showAlert('adminAlert', msg, 'error');
-      showScreenToast(msg, 'error');
+      if (statusEl) {
+        statusEl.textContent =
+          rideType + " (" + pickup + " → " + dropoff + ") — " + total + " ብር (" + note + ") ተመዝግቧል።";
+      }
     }
-  }
 
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/sw.js')
-        .then((reg) => console.log('PWA Service Worker registered:', reg.scope))
-        .catch((err) => console.error('SW registration failed:', err));
-    });
-  }
-
-  onServiceTypeChange();
-  checkHealth();
-</script>
+    updatePrice();
+  </script>
 </body>
 </html>
-TARGET="$HOME/guzo-plus-frontend/index.html"
-cp "$TARGET" "$TARGET.bak" && node -e '
-const fs = require("fs");
-const p = process.argv[1];
-let s = fs.readFileSync(p, "utf8");
-const block = `const PLACE_COORDS = {
-  "ጎተራ": { lat: 8.9935, lng: 38.7654 },
-  "ሳሪስ": { lat: 8.9522, lng: 38.7428 },
-  "አራብሳ": { lat: 9.0185, lng: 38.8752 },
-  "ቦሌ": { lat: 8.9956, lng: 38.7869 },
-  "አያት": { lat: 9.0205, lng: 38.8435 },
-  "ሜክሲኮ": { lat: 9.0128, lng: 38.7484 }
-};
-let gpsCoords = null;
-let lastCalcMeta = { total: 150, distanceKm: null, usedGps: false, pickupCoords: null, dropoffCoords: null };
-function parseCoords(t) {
-  if (!t) return null;
-  const parts = t.trim().split(",").map(x => Number(x.trim()));
-  if (parts.length === 2 && !Number.isNaN(parts[0]) && !Number.isNaN(parts[1])) return { lat: parts[0], lng: parts[1] };
-  const low = t.trim().toLowerCase();
-  for (const [k, v] of Object.entries(PLACE_COORDS)) if (low.includes(k.toLowerCase())) return v;
-  return null;
-}
-function haversineKm(a, b) {
-  const R = 6371, r = d => d * Math.PI / 180;
-  const x = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lng - a.lng) / 2) ** 2;
-  return 2 * R * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
-}
-function calculateFare() {
-  const sel = document.getElementById("rideType");
-  const opt = sel && sel.options ? sel.options[sel.selectedIndex] : null;
-  const basePrice = Number(opt && opt.getAttribute("data-base")) || 150;
-  const mult = Number(opt && opt.getAttribute("data-mult")) || 1;
-  const isFood = (sel && sel.value) === "የምግብ ድሊቬሪ";
-  const pText = ((document.getElementById("pickup") || {}).value || "").trim();
-  const dText = ((document.getElementById("dropoff") || {}).value || "").trim();
-  const pC = parseCoords(pText) || gpsCoords;
-  const dC = parseCoords(dText);
-  if (pC && dC) {
-    const km = Number(haversineKm(pC, dC).toFixed(2));
-    const total = Math.max(Math.round(basePrice * mult), Math.round((basePrice + km * (isFood ? 15 : 20)) * mult));
-    const note = "GPS ርቀት: " + km + " ኪ.ሜ";
-    lastCalcMeta = { total, distanceKm: km, usedGps: true, pickupCoords: pC, dropoffCoords: dC };
-    return { total, note };
-  }
-  const total = Math.round(basePrice * mult);
-  const note = isFood ? "መሠረታዊ የምግብ ድሊቬሪ ታሪፍ" : "መሠረታዊ የከተማ ታሪፍ";
-  lastCalcMeta = { total, distanceKm: null, usedGps: false, pickupCoords: pC, dropoffCoords: dC };
-  return { total, note };
-}
-function updatePrice() {
-  const { total, note } = calculateFare();
-  const pEl = document.getElementById("priceDisplay");
-  const nEl = document.getElementById("priceNote");
-  if (pEl) pEl.textContent = total + " ብር";
-  if (nEl) nEl.textContent = note;
-}`;
-if (/function calculateFare\([\s\S]*?function updatePrice\([\s\S]*?\n\}/.test(s)) {
-  s = s.replace(/function calculateFare\([\s\S]*?function updatePrice\([\s\S]*?\n\}/, block);
-} else {
-  s = s.replace(/<\/script>/i, block + "\n</script>");
-}
-fs.writeFileSync(p, s, "utf8");
-console.log("DONE:", p);
-' "$TARGET"
-
