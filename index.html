@@ -7,14 +7,19 @@
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; padding: 16px; background: #f4f6f8; color: #1f2937; }
-    .container { max-width: 680px; margin: 0 auto; }
+    .container { max-width: 720px; margin: 0 auto; }
     .card {
       background: #ffffff; border-radius: 14px; padding: 20px;
       box-shadow: 0 6px 24px rgba(0,0,0,0.08); margin-bottom: 16px;
     }
     h1 { margin: 0 0 6px; font-size: 1.45rem; color: #0f766e; }
-    h2 { margin: 0 0 12px; font-size: 1.15rem; color: #111827; }
+    h2 { margin: 14px 0 10px; font-size: 1.12rem; color: #111827; }
     .sub { margin: 0 0 14px; font-size: 0.9rem; color: #4b5563; }
+    .top-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .user-pill {
+      font-size: 0.85rem; background: #ecfdf5; color: #065f46;
+      border: 1px solid #a7f3d0; padding: 6px 10px; border-radius: 999px;
+    }
     .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
     .tab-btn {
       padding: 9px 14px; border-radius: 8px; border: 1px solid #cbd5e1;
@@ -28,6 +33,18 @@
       width: 100%; margin-top: 6px; padding: 11px 12px;
       border: 1px solid #cbd5e1; border-radius: 8px; font-size: 1rem;
     }
+    .menu-box {
+      margin-top: 14px; padding: 12px; border-radius: 10px;
+      background: #fffbeb; border: 1px solid #fde68a;
+    }
+    .menu-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 0; border-bottom: 1px dashed #fcd34d; gap: 10px;
+    }
+    .menu-row:last-child { border-bottom: none; }
+    .menu-check { display: flex; align-items: center; gap: 8px; font-size: 0.92rem; }
+    .menu-check input { width: auto; margin: 0; }
+    .qty-input { width: 64px !important; margin: 0 !important; padding: 6px 8px !important; text-align: center; }
     .fare-box {
       margin-top: 18px; padding: 14px; border-radius: 10px;
       background: #f0fdfa; border: 1px solid #99f6e4;
@@ -49,13 +66,15 @@
     .btn-small {
       padding: 6px 10px; border-radius: 6px; border: none;
       background: #0f766e; color: #fff; font-size: 0.82rem; cursor: pointer;
-      margin-right: 6px;
+      margin-right: 6px; margin-top: 4px;
     }
     .btn-danger {
       padding: 6px 10px; border-radius: 6px; border: none;
       background: #dc2626; color: #fff; font-size: 0.82rem; cursor: pointer;
+      margin-top: 4px;
     }
     .status { margin-top: 12px; font-size: 0.9rem; color: #065f46; min-height: 20px; }
+    .error-msg { color: #b91c1c; }
     .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
     .stat-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; }
     .stat-num { font-size: 1.3rem; font-weight: 700; color: #0f766e; }
@@ -74,30 +93,45 @@
 <body>
   <div class="container">
     <div class="card">
-      <h1>ጉዞ ፖፕለስ (Guzo Poplus)</h1>
-      <p class="sub">የጉዞ እና የምግብ ድሊቬሪ — በGPS ርቀት የሚሰላ ታሪፍ፣ የሾፌር ምዝገባ እና አስተዳደር</p>
+      <div class="top-bar">
+        <div>
+          <h1>ጉዞ ፖፕለስ (Guzo Poplus)</h1>
+          <p class="sub" style="margin:0;">የጉዞ እና የምግብ ድሊቬሪ — GPS ታሪፍ፣ የደንበኛ መግቢያ፣ የሾፌር መንጃ ፈቃድ እና አስተዳደር</p>
+        </div>
+        <div id="customerSessionBadge" class="user-pill">እንግዳ (አልገቡም)</div>
+      </div>
+
       <div class="tabs">
-        <button type="button" class="tab-btn active" onclick="switchTab('customer', this)">ደንበኛ (ትዕዛዝ)</button>
+        <button type="button" class="tab-btn active" onclick="switchTab('customer', this)">ትዕዛዝ እና ምግብ ሜኖ</button>
+        <button type="button" class="tab-btn" onclick="switchTab('login', this)">የደንበኛ መግቢያ</button>
         <button type="button" class="tab-btn" onclick="switchTab('driver', this)">የሾፌር ምዝገባ</button>
         <button type="button" class="tab-btn" onclick="switchTab('admin', this)">አስተዳደር (Admin)</button>
       </div>
     </div>
 
-    <!-- 1. CUSTOMER VIEW -->
+    <!-- 1. CUSTOMER ORDER & FOOD MENU VIEW -->
     <div id="view-customer" class="card view active">
       <h2>የጉዞ እና የምግብ ድሊቬሪ ትዕዛዝ</h2>
 
       <label for="rideType">የአገልግሎት ዓይነት</label>
-      <select id="rideType" onchange="updatePrice()">
-        <option value="የከተማ ጉዞ" data-base="150" data-mult="1">የከተማ ጉዞ (መነሻ 150 ብር)</option>
+      <select id="rideType" onchange="handleServiceChange()">
+        <option value="የከተማ ጉዞ" data-base="150" data-mult="1">የከተማ ጉዞ (መነሻ 150 ብር + 20 ብር/ኪ.ሜ)</option>
         <option value="ፕሪሚየም" data-base="150" data-mult="1.4">ፕሪሚየም ጉዞ (1.4x)</option>
-        <option value="የምግብ ድሊቬሪ" data-base="120" data-mult="1">የምግብ ድሊቬሪ (መነሻ 120 ብር)</option>
+        <option value="የምግብ ድሊቬሪ" data-base="120" data-mult="1">የምግብ ድሊቬሪ (መነሻ 120 ብር + 15 ብር/ኪ.ሜ + ሜኖ)</option>
       </select>
+
+      <div id="foodMenuSection" class="menu-box" style="display:none;">
+        <strong>የምግብ ሜኖ (ይምረጡ እና ብዛት ያስገቡ)</strong>
+        <div id="foodMenuList"></div>
+      </div>
+
+      <label for="customerName">የደንበኛ ስም</label>
+      <input id="customerName" type="text" placeholder="ስምዎን ያስገቡ" />
 
       <label for="customerPhone">የደንበኛ ስልክ</label>
       <input id="customerPhone" type="tel" placeholder="ለምሳሌ: 09..." />
 
-      <label for="pickup">መነሻ ቦታ (ወይም lat,lng)</label>
+      <label for="pickup">መነሻ / የምግብ መነሻ ቦታ (ወይም lat,lng)</label>
       <input id="pickup" type="text" placeholder="ለምሳሌ: ጎተራ፣ ቦሌ፣ ሜክሲኮ" oninput="updatePrice()" />
 
       <label for="dropoff">መድረሻ ቦታ (ወይም lat,lng)</label>
@@ -106,7 +140,7 @@
       <button type="button" class="btn-secondary" onclick="useCurrentGps()">የአሁኑን GPS መነሻ ተጠቀም</button>
 
       <div class="fare-box">
-        <div class="fare-label">የሚከፈል ዋጋ</div>
+        <div class="fare-label">የሚከፈል ጠቅላላ ዋጋ</div>
         <div id="priceDisplay" class="fare-price">150 ብር</div>
         <div id="priceNote" class="fare-note">መሠረታዊ የከተማ ታሪፍ</div>
       </div>
@@ -115,16 +149,38 @@
       <div id="statusMsg" class="status"></div>
     </div>
 
-    <!-- 2. DRIVER REGISTRATION VIEW -->
+    <!-- 2. CUSTOMER LOGIN VIEW -->
+    <div id="view-login" class="card view">
+      <h2>የደንበኛ መግቢያ (Customer Login)</h2>
+      <p class="sub">በስልክ ቁጥርዎ እና በፓስወርድ/መለያዎ ይግቡ — ሲገቡ ስምዎ እና ስልክዎ በትዕዛዝ ቅጽ ላይ በራስ-ሰር ይሞላሉ።</p>
+
+      <label for="loginName">ሙሉ ስም</label>
+      <input id="loginName" type="text" placeholder="ለምሳሌ: አበራ" />
+
+      <label for="loginPhone">ስልክ ቁጥር</label>
+      <input id="loginPhone" type="tel" placeholder="ለምሳሌ: 0923..." />
+
+      <label for="loginPass">የይለፍ ቃል (Password)</label>
+      <input id="loginPass" type="password" placeholder="የይለፍ ቃል ያስገቡ" />
+
+      <button type="button" class="btn" onclick="loginCustomer()">ግባ (Login)</button>
+      <button type="button" class="btn-secondary" onclick="logoutCustomer()">ውጣ (Logout)</button>
+      <div id="loginStatus" class="status"></div>
+    </div>
+
+    <!-- 3. DRIVER REGISTRATION VIEW -->
     <div id="view-driver" class="card view">
       <h2>የሾፌር / ዴሊቬሪ ምዝገባ</h2>
-      <p class="sub">በጉዞ ፖፕለስ ለመሥራት መረጃዎን ያስገቡ</p>
+      <p class="sub">በመንጃ ፈቃድ እና በተሽከርካሪ መረጃ ይመዝገቡ</p>
 
       <label for="driverName">ሙሉ ስም</label>
       <input id="driverName" type="text" placeholder="የሾፌሩ ሙሉ ስም" />
 
       <label for="driverPhone">ስልክ ቁጥር</label>
       <input id="driverPhone" type="tel" placeholder="ለምሳሌ: 09..." />
+
+      <label for="driverLicense">የመንጃ ፈቃድ ቁጥር እና ደረጃ</label>
+      <input id="driverLicense" type="text" placeholder="ለምሳሌ: DL-AA-45892 (ደረጃ 3 / ህዝብ)" />
 
       <label for="driverVehicle">የተሽከርካሪ / ድሊቬሪ ዓይነት</label>
       <select id="driverVehicle">
@@ -143,32 +199,50 @@
       <div id="driverStatus" class="status"></div>
     </div>
 
-    <!-- 3. ADMIN VIEW -->
+    <!-- 4. ADMIN VIEW -->
     <div id="view-admin" class="card view">
       <h2>የአስተዳደር ፓነል (Admin)</h2>
 
-      <div class="stats">
-        <div class="stat-box">
-          <div id="statOrders" class="stat-num">0</div>
-          <div class="stat-lbl">ጠቅላላ ትዕዛዞች</div>
-        </div>
-        <div class="stat-box">
-          <div id="statDrivers" class="stat-num">0</div>
-          <div class="stat-lbl">የተመዘገቡ ሾፌሮች</div>
-        </div>
-        <div class="stat-box">
-          <div id="statRevenue" class="stat-num">0 ብር</div>
-          <div class="stat-lbl">ጠቅላላ የትዕዛዝ ዋጋ</div>
-        </div>
+      <div id="adminLockBox">
+        <p class="sub">የአስተዳደር ገጽን ለመክፈት የአስተዳደር ፓስወርድ ያስገቡ (መነሻ ፓስወርድ: <code>guzo2026</code>)።</p>
+        <label for="adminPasswordInput">የአስተዳደር ፓስወርድ</label>
+        <input id="adminPasswordInput" type="password" placeholder="ፓስወርድ ያስገቡ" />
+        <button type="button" class="btn" onclick="unlockAdmin()">አስተዳደር ክፈት</button>
+        <div id="adminAuthError" class="status error-msg"></div>
       </div>
 
-      <h2>የመጡ ትዕዛዞች</h2>
-      <div id="adminOrders"></div>
+      <div id="adminContent" style="display:none;">
+        <div class="top-bar" style="margin-bottom:10px;">
+          <span class="badge approved">አስተዳደር ተከፍቷል</span>
+          <div>
+            <button type="button" class="btn-small" onclick="changeAdminPassword()">ፓስወርድ ቀይር</button>
+            <button type="button" class="btn-danger" onclick="lockAdmin()">ቆልፍ</button>
+          </div>
+        </div>
 
-      <h2>የተመዘገቡ ሾፌሮች</h2>
-      <div id="adminDrivers"></div>
+        <div class="stats">
+          <div class="stat-box">
+            <div id="statOrders" class="stat-num">0</div>
+            <div class="stat-lbl">ጠቅላላ ትዕዛዞች</div>
+          </div>
+          <div class="stat-box">
+            <div id="statDrivers" class="stat-num">0</div>
+            <div class="stat-lbl">የተመዘገቡ ሾፌሮች</div>
+          </div>
+          <div class="stat-box">
+            <div id="statRevenue" class="stat-num">0 ብር</div>
+            <div class="stat-lbl">ጠቅላላ የትዕዛዝ ዋጋ</div>
+          </div>
+        </div>
 
-      <button type="button" class="btn-secondary" onclick="clearAllData()">የሙከራ መረጃዎችን አጽዳ</button>
+        <h2>የመጡ ትዕዛዞች</h2>
+        <div id="adminOrders"></div>
+
+        <h2>የተመዘገቡ ሾፌሮች</h2>
+        <div id="adminDrivers"></div>
+
+        <button type="button" class="btn-secondary" onclick="clearAllData()">የሙከራ መረጃዎችን አጽዳ</button>
+      </div>
     </div>
   </div>
 
@@ -187,13 +261,23 @@
       "ካዛንቺስ": { lat: 9.0165, lng: 38.7658 }
     };
 
+    const FOOD_MENU = [
+      { id: "beyaynet", name: "የጾም በያይነት", price: 180 },
+      { id: "doro_wot", name: "ዶሮ ወጥ ከእንጀራ", price: 380 },
+      { id: "tibs", name: "ፍርፍር / ጥብስ", price: 320 },
+      { id: "burger_combo", name: "በርገር እና ቺፕስ", price: 350 },
+      { id: "juice_water", name: "ጭማቂ / ውሃ", price: 90 }
+    ];
+
     const STORAGE_KEYS = {
-      orders: "guzo_poplus_orders_v1",
-      drivers: "guzo_poplus_drivers_v1"
+      orders: "guzo_poplus_orders_v2",
+      drivers: "guzo_poplus_drivers_v2",
+      customer: "guzo_poplus_customer_v2",
+      adminPass: "guzo_poplus_admin_pass_v2"
     };
 
     let gpsCoords = null;
-    let lastCalcMeta = { total: 150, distanceKm: null, usedGps: false };
+    let adminUnlocked = false;
 
     function loadList(key) {
       try {
@@ -209,13 +293,105 @@
       localStorage.setItem(key, JSON.stringify(list));
     }
 
+    function getAdminPassword() {
+      return localStorage.getItem(STORAGE_KEYS.adminPass) || "guzo2026";
+    }
+
+    function renderFoodMenu() {
+      const container = document.getElementById("foodMenuList");
+      container.innerHTML = FOOD_MENU.map((item) => `
+        <div class="menu-row">
+          <label class="menu-check">
+            <input type="checkbox" id="menu-chk-${item.id}" onchange="updatePrice()" />
+            <span>${item.name} (<strong>${item.price} ብር</strong>)</span>
+          </label>
+          <input type="number" min="1" value="1" id="menu-qty-${item.id}" class="qty-input" oninput="updatePrice()" />
+        </div>
+      `).join("");
+    }
+
+    function getSelectedFoodTotalAndSummary() {
+      const sel = document.getElementById("rideType");
+      const isFood = (sel && sel.value) === "የምግብ ድሊቬሪ";
+      if (!isFood) return { foodTotal: 0, itemsText: "" };
+
+      let foodTotal = 0;
+      const parts = [];
+      for (const item of FOOD_MENU) {
+        const chk = document.getElementById("menu-chk-" + item.id);
+        const qtyEl = document.getElementById("menu-qty-" + item.id);
+        if (chk && chk.checked) {
+          const qty = Math.max(1, Number(qtyEl && qtyEl.value) || 1);
+          const lineTotal = item.price * qty;
+          foodTotal += lineTotal;
+          parts.push(item.name + " x" + qty + " (" + lineTotal + " ብር)");
+        }
+      }
+      return { foodTotal, itemsText: parts.join(", ") };
+    }
+
+    function applyLoggedInCustomerToForm() {
+      const badge = document.getElementById("customerSessionBadge");
+      let customer = null;
+      try {
+        customer = JSON.parse(localStorage.getItem(STORAGE_KEYS.customer) || "null");
+      } catch (_) {}
+
+      if (customer && customer.phone) {
+        badge.textContent = "ገብተዋል: " + (customer.name || "ደንበኛ") + " (" + customer.phone + ")";
+        const nameEl = document.getElementById("customerName");
+        const phoneEl = document.getElementById("customerPhone");
+        if (nameEl && !nameEl.value) nameEl.value = customer.name || "";
+        if (phoneEl && !phoneEl.value) phoneEl.value = customer.phone || "";
+      } else {
+        badge.textContent = "እንግዳ (አልገቡም)";
+      }
+    }
+
+    function loginCustomer() {
+      const name = (document.getElementById("loginName").value || "").trim();
+      const phone = (document.getElementById("loginPhone").value || "").trim();
+      const pass = (document.getElementById("loginPass").value || "").trim();
+      const statusEl = document.getElementById("loginStatus");
+
+      if (!phone || !pass) {
+        statusEl.className = "status error-msg";
+        statusEl.textContent = "እባክዎ ስልክ ቁጥር እና የይለፍ ቃል ያስገቡ።";
+        return;
+      }
+
+      const customer = { name: name || "ደንበኛ", phone, loggedInAt: new Date().toLocaleString() };
+      localStorage.setItem(STORAGE_KEYS.customer, JSON.stringify(customer));
+      document.getElementById("customerName").value = customer.name;
+      document.getElementById("customerPhone").value = customer.phone;
+      applyLoggedInCustomerToForm();
+
+      statusEl.className = "status";
+      statusEl.textContent = "እንኳን ደህና መጡ፣ " + customer.name + " (" + customer.phone + ") — በተሳካ ሁኔታ ገብተዋል።";
+    }
+
+    function logoutCustomer() {
+      localStorage.removeItem(STORAGE_KEYS.customer);
+      applyLoggedInCustomerToForm();
+      const statusEl = document.getElementById("loginStatus");
+      statusEl.className = "status";
+      statusEl.textContent = "ወጥተዋል (Logged out)።";
+    }
+
     function switchTab(tabName, btnEl) {
       document.querySelectorAll(".view").forEach((el) => el.classList.remove("active"));
       document.querySelectorAll(".tab-btn").forEach((el) => el.classList.remove("active"));
       const targetView = document.getElementById("view-" + tabName);
       if (targetView) targetView.classList.add("active");
       if (btnEl) btnEl.classList.add("active");
-      if (tabName === "admin") renderAdmin();
+      if (tabName === "admin") syncAdminView();
+    }
+
+    function handleServiceChange() {
+      const sel = document.getElementById("rideType");
+      const isFood = (sel && sel.value) === "የምግብ ድሊቬሪ";
+      document.getElementById("foodMenuSection").style.display = isFood ? "block" : "none";
+      updatePrice();
     }
 
     function parseCoords(text) {
@@ -254,26 +430,27 @@
 
       const pCoords = parseCoords(pText) || gpsCoords;
       const dCoords = parseCoords(dText);
+      const { foodTotal, itemsText } = getSelectedFoodTotalAndSummary();
+
+      let deliveryOrRideFare = Math.round(basePrice * mult);
+      let note = isFood ? "መሠረታዊ የምግብ ድሊቬሪ ታሪፍ" : "መሠረታዊ የከተማ ታሪፍ";
 
       if (pCoords && dCoords) {
         const distanceKm = Number(haversineKm(pCoords, dCoords).toFixed(2));
         const perKmRate = isFood ? 15 : 20;
-        const total = Math.max(
+        deliveryOrRideFare = Math.max(
           Math.round(basePrice * mult),
           Math.round((basePrice + distanceKm * perKmRate) * mult)
         );
-        const note = isFood
-          ? "GPS ርቀት: " + distanceKm + " ኪ.ሜ — የምግብ ድሊቬሪ ታሪፍ"
-          : "GPS ርቀት: " + distanceKm + " ኪ.ሜ — " + (pText || "መነሻ") + " → " + (dText || "መድረሻ");
-
-        lastCalcMeta = { total, distanceKm, usedGps: true };
-        return { total, note };
+        note = "GPS ርቀት: " + distanceKm + " ኪ.ሜ (" + deliveryOrRideFare + " ብር)";
       }
 
-      const total = Math.round(basePrice * mult);
-      const note = isFood ? "መሠረታዊ የምግብ ድሊቬሪ ታሪፍ" : "መሠረታዊ የከተማ ታሪፍ";
-      lastCalcMeta = { total, distanceKm: null, usedGps: false };
-      return { total, note };
+      const total = deliveryOrRideFare + foodTotal;
+      if (isFood && foodTotal > 0) {
+        note += " + ምግብ: " + itemsText + " (" + foodTotal + " ብር)";
+      }
+
+      return { total, note, itemsText };
     }
 
     function updatePrice() {
@@ -287,10 +464,10 @@
     function useCurrentGps() {
       const statusEl = document.getElementById("statusMsg");
       if (!navigator.geolocation) {
-        if (statusEl) statusEl.textContent = "አሳሹ GPSን አይደግፍም።";
+        statusEl.textContent = "አሳሹ GPSን አይደግፍም።";
         return;
       }
-      if (statusEl) statusEl.textContent = "GPS በመፈለግ ላይ...";
+      statusEl.textContent = "GPS በመፈለግ ላይ...";
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           gpsCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
@@ -299,24 +476,26 @@
             pickupEl.value = gpsCoords.lat.toFixed(4) + ", " + gpsCoords.lng.toFixed(4);
           }
           updatePrice();
-          if (statusEl) statusEl.textContent = "የአሁኑ GPS መነሻ ተይዟል።";
+          statusEl.textContent = "የአሁኑ GPS መነሻ ተይዟል።";
         },
         () => {
-          if (statusEl) statusEl.textContent = "GPS ፈቃድ አልተሰጠም ወይም አልተገኘም።";
+          statusEl.textContent = "GPS ፈቃድ አልተሰጠም ወይም አልተገኘም።";
         }
       );
     }
 
     function submitRequest() {
-      const { total, note } = calculateFare();
+      const { total, note, itemsText } = calculateFare();
       const rideType = document.getElementById("rideType").value;
+      const customerName = (document.getElementById("customerName").value || "").trim() || "ደንበኛ";
       const phone = (document.getElementById("customerPhone").value || "").trim();
       const pickup = (document.getElementById("pickup").value || "").trim();
       const dropoff = (document.getElementById("dropoff").value || "").trim();
       const statusEl = document.getElementById("statusMsg");
 
       if (!pickup || !dropoff) {
-        if (statusEl) statusEl.textContent = "እባክዎ መነሻ እና መድረሻ ቦታ ያስገቡ።";
+        statusEl.className = "status error-msg";
+        statusEl.textContent = "እባክዎ መነሻ እና መድረሻ ቦታ ያስገቡ።";
         return;
       }
 
@@ -324,9 +503,11 @@
       orders.unshift({
         id: "ORD-" + Date.now().toString().slice(-6),
         rideType,
+        customerName,
         phone: phone || "አልተጠቀሰም",
         pickup,
         dropoff,
+        itemsText,
         total,
         note,
         status: "አዲስ ትዕዛዝ",
@@ -334,22 +515,23 @@
       });
       saveList(STORAGE_KEYS.orders, orders);
 
-      if (statusEl) {
-        statusEl.textContent =
-          rideType + " (" + pickup + " → " + dropoff + ") — " + total + " ብር (" + note + ") ተመዝግቧል።";
-      }
+      statusEl.className = "status";
+      statusEl.textContent =
+        customerName + " — " + rideType + " (" + pickup + " → " + dropoff + ") — " + total + " ብር ተመዝግቧል።";
     }
 
     function registerDriver() {
       const name = (document.getElementById("driverName").value || "").trim();
       const phone = (document.getElementById("driverPhone").value || "").trim();
+      const license = (document.getElementById("driverLicense").value || "").trim();
       const vehicle = (document.getElementById("driverVehicle").value || "").trim();
       const plate = (document.getElementById("driverPlate").value || "").trim();
       const zone = (document.getElementById("driverZone").value || "").trim();
       const statusEl = document.getElementById("driverStatus");
 
-      if (!name || !phone || !plate) {
-        if (statusEl) statusEl.textContent = "እባክዎ ስም፣ ስልክ እና ታርጋ/መታወቂያ ያስገቡ።";
+      if (!name || !phone || !license || !plate) {
+        statusEl.className = "status error-msg";
+        statusEl.textContent = "እባክዎ ስም፣ ስልክ፣ የመንጃ ፈቃድ እና ታርጋ ያስገቡ።";
         return;
       }
 
@@ -358,6 +540,7 @@
         id: "DRV-" + Date.now().toString().slice(-6),
         name,
         phone,
+        license,
         vehicle,
         plate,
         zone: zone || "አዲስ አበባ",
@@ -368,12 +551,46 @@
 
       document.getElementById("driverName").value = "";
       document.getElementById("driverPhone").value = "";
+      document.getElementById("driverLicense").value = "";
       document.getElementById("driverPlate").value = "";
       document.getElementById("driverZone").value = "";
 
-      if (statusEl) {
-        statusEl.textContent = name + " (" + plate + ") ተመዝግበዋል፤ በአስተዳደር ማረጋገጫ በመጠባበቅ ላይ ነው።";
+      statusEl.className = "status";
+      statusEl.textContent = name + " (መንጃ ፈቃድ: " + license + ") ተመዝግበዋል።";
+    }
+
+    function unlockAdmin() {
+      const input = (document.getElementById("adminPasswordInput").value || "").trim();
+      const errEl = document.getElementById("adminAuthError");
+      if (input === getAdminPassword()) {
+        adminUnlocked = true;
+        errEl.textContent = "";
+        document.getElementById("adminPasswordInput").value = "";
+        syncAdminView();
+      } else {
+        errEl.textContent = "የተሳሳተ የአስተዳደር ፓስወርድ ነው።";
       }
+    }
+
+    function lockAdmin() {
+      adminUnlocked = false;
+      syncAdminView();
+    }
+
+    function changeAdminPassword() {
+      const nextPass = prompt("አዲስ የአስተዳደር ፓስወርድ ያስገቡ:");
+      if (nextPass && nextPass.trim().length >= 4) {
+        localStorage.setItem(STORAGE_KEYS.adminPass, nextPass.trim());
+        alert("የአስተዳደር ፓስወርድ ተቀይሯል።");
+      } else if (nextPass !== null) {
+        alert("ፓስወርድ ቢያንስ 4 ፊደላት/ቁጥሮች መሆን አለበት።");
+      }
+    }
+
+    function syncAdminView() {
+      document.getElementById("adminLockBox").style.display = adminUnlocked ? "none" : "block";
+      document.getElementById("adminContent").style.display = adminUnlocked ? "block" : "none";
+      if (adminUnlocked) renderAdmin();
     }
 
     function toggleDriverApproval(id) {
@@ -417,44 +634,41 @@
       if (!orders.length) {
         ordersContainer.innerHTML = '<div class="item-card">ምንም የተመዘገበ ትዕዛዝ የለም።</div>';
       } else {
-        ordersContainer.innerHTML = orders
-          .map(
-            (o) => `
+        ordersContainer.innerHTML = orders.map((o) => `
           <div class="item-card">
             <strong>${o.id}</strong> — ${o.rideType} | <strong>${o.total} ብር</strong>
             <span class="badge ${o.status === "ተጠናቋል" ? "approved" : ""}">${o.status}</span><br/>
-            መስመር: ${o.pickup} → ${o.dropoff} | ስልክ: ${o.phone}<br/>
+            ደንበኛ: ${o.customerName || "ደንበኛ"} (${o.phone})<br/>
+            መስመር: ${o.pickup} → ${o.dropoff}<br/>
             <small>${o.note} (${o.createdAt})</small><br/>
-            <div style="margin-top:8px;">
+            <div style="margin-top:6px;">
               <button type="button" class="btn-small" onclick="updateOrderStatus('${o.id}', 'ሾፌር ተመድቧል')">ሾፌር መድብ</button>
               <button type="button" class="btn-small" onclick="updateOrderStatus('${o.id}', 'ተጠናቋል')">ተጠናቋል</button>
             </div>
-          </div>`
-          )
-          .join("");
+          </div>
+        `).join("");
       }
 
       const driversContainer = document.getElementById("adminDrivers");
       if (!drivers.length) {
         driversContainer.innerHTML = '<div class="item-card">ምንም የተመዘገበ ሾፌር የለም።</div>';
       } else {
-        driversContainer.innerHTML = drivers
-          .map(
-            (d) => `
+        driversContainer.innerHTML = drivers.map((d) => `
           <div class="item-card">
             <strong>${d.name}</strong> (${d.phone}) — ${d.vehicle}<br/>
-            ታርጋ/መታወቂያ: <strong>${d.plate}</strong> | አካባቢ: ${d.zone}
+            መንጃ ፈቃድ: <strong>${d.license}</strong> | ታርጋ: <strong>${d.plate}</strong> | አካባቢ: ${d.zone}
             <span class="badge ${d.approved ? "approved" : ""}">${d.approved ? "ጸድቋል" : "በመጠባበቅ ላይ"}</span><br/>
-            <div style="margin-top:8px;">
+            <div style="margin-top:6px;">
               <button type="button" class="btn-small" onclick="toggleDriverApproval('${d.id}')">${d.approved ? "እገዳ / አግድ" : "አጽድቅ"}</button>
               <button type="button" class="btn-danger" onclick="deleteDriver('${d.id}')">ሰርዝ</button>
             </div>
-          </div>`
-          )
-          .join("");
+          </div>
+        `).join("");
       }
     }
 
+    renderFoodMenu();
+    applyLoggedInCustomerToForm();
     updatePrice();
   </script>
 </body>
