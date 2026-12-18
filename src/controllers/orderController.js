@@ -1,131 +1,109 @@
-const Order = require("../models/Order");
-const MenuItem = require("../models/MenuItem");
-const { calculateRideFare, calculateDeliveryFare } = require("../services/fareService");
+const pool = require("../../db");
+
+function toNum(v) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
 
 exports.estimateOrder = async (req, res) => {
   try {
-    const { orderType, distanceKm, durationMin, isShared, items } = req.body;
-
-    if (!["ride", "food_delivery"].includes(orderType)) {
-      return res.status(400).json({ message: "orderType 'ride' ወይም 'food_delivery' መሆን አለበት።" });
-    }
-
-    if (orderType === "ride") {
-      const fare = calculateRideFare({ distanceKm, durationMin, isShared });
-      return res.json({ orderType, fare });
-    }
+    const items = Array.isArray(req.body.items) ? req.body.items : [];
+    const ids = items
+      .map((i) => Number(i.menuItemId || i.id))
+      .filter((id) => Number.isInteger(id) && id > 0);
 
     let itemsSubtotal = 0;
-    if (Array.isArray(items) && items.length > 0) {
-      const ids = items.map((i) => i.menuItemId);
-      const dbItems = await MenuItem.find({ _id: { $in: ids }, isAvailable: true });
-      const priceMap = new Map(dbItems.map((d) => [String(d._id), d.price]));
-
+    if (ids.length > 0) {
+      const { rows: dbItems } = await pool.query(
+        "SELECT id, name, price FROM menu_items WHERE id = ANY($1::int[]) AND is_available = TRUE",
+        [ids]
+      );
+      const priceMap = new Map(dbItems.map((r) => [r.id, Number(r.price)]));
       for (const item of items) {
-        const unitPrice = priceMap.get(String(item.menuItemId));
-        const qty = Math.max(1, Number(item.qty) || 1);
-        if (unitPrice !== undefined) {
-          itemsSubtotal += unitPrice * qty;
+        const id = Number(item.menuItemId || item.id);
+        const qty = Math.max(1, Number(item.quantity || 1));
+        if (priceMap.has(id)) {
+          itemsSubtotal += priceMap.get(id) * qty;
         }
       }
     }
 
-    const fare = calculateDeliveryFare({ itemsSubtotal, distanceKm });
-    return res.json({ orderType, fare });
+    const baseFare = 50;
+    const estimatedFare = Number((baseFare + itemsSubtotal).toFixed(2));
+    return res.json({ itemsSubtotal, estimatedFare });
   } catch (error) {
     console.error("estimateOrder error:", error);
-    return res.status(500).json({ message: "የዋጋ ግምት ማስላት አልተቻለም።" });
+    return res.status(500).json({ error: "Failed to estimate order" });
   }
 };
 
 exports.createOrder = async (req, res) => {
   try {
-    const customerId = req.user?._id || req.body.customerId;
     const {
-      orderType,
-      pickup,
-      dropoff,
-      distanceKm = 0,
-      durationMin = 0,
-      isShared = false,
-      merchantId,
-      items = []
+      userId,
+      driverId,
+      orderType = "ride",
+      pickupLat,
+      pickupLng,
+      dropoffLat,
+      dropoffLng,
+      items = [],
     } = req.body;
 
-    if (!customerId) {
-      return res.status(400).json({ message: "የደንበኛ መለያ (customerId) ያስፈልጋል።" });
-    }
+    const ids = Array.isArray(items)
+      ? items
+          .map((i) => Number(i.menuItemId || i.id))
+          .filter((id) => Number.isInteger(id) && id > 0)
+      : [];
 
-    if (!["ride", "food_delivery"].includes(orderType)) {
-      return res.status(400).json({ message: "ትክክለኛ orderType ('ride' ወይም 'food_delivery') ያስገቡ።" });
-    }
-
-    if (!pickup || !dropoff) {
-      return res.status(400).json({ message: "የመነሻ (pickup) እና የመድረሻ (dropoff) መረጃ ያስፈልጋል።" });
-    }
-
-    let fare;
-    let verifiedItems = [];
-
-    if (orderType === "ride") {
-      fare = calculateRideFare({ distanceKm, durationMin, isShared });
-    } else {
-      if (!merchantId || !Array.isArray(items) || items.length === 0) {
-        return res.status(400).json({
-          message: "ለፉድ ዴሊቨሪ merchantId እና ቢያንስ አንድ ምግብ (items) ያስፈልጋል።"
-        });
-      }
-
-      const menuIds = items.map((i) => i.menuItemId);
-      const dbMenuItems = await MenuItem.find({
-        _id: { $in: menuIds },
-        merchantId,
-        isAvailable: true
-      });
-
-      const menuMap = new Map(dbMenuItems.map((m) => [String(m._id), m]));
-      let itemsSubtotal = 0;
-
-      for (const reqItem of items) {
-        const dbItem = menuMap.get(String(reqItem.menuItemId));
-        if (!dbItem) {
-          return res.status(400).json({
-            message: `ምግቡ አልተገኘም ወይም በአሁኑ ሰዓት አይገኝም: ${reqItem.menuItemId}`
-          });
+    let itemsSubtotal = 0;
+    if (ids.length > 0) {
+      const { rows: dbMenuItems } = await pool.query(
+        "SELECT id, price FROM menu_items WHERE id = ANY($1::int[]) AND is_available = TRUE",
+        [ids]
+      );
+      const menuMap = new Map(dbMenuItems.map((m) => [m.id, Number(m.price)]));
+      for (const item of items) {
+        const id = Number(item.menuItemId || item.id);
+        const qty = Math.max(1, Number(item.quantity || 1));
+        if (menuMap.has(id)) {
+          itemsSubtotal += menuMap.get(id) * qty;
         }
-        const qty = Math.max(1, Number(reqItem.qty) || 1);
-        itemsSubtotal += dbItem.price * qty;
-
-        verifiedItems.push({
-          menuItemId: dbItem._id,
-          name: dbItem.name,
-          qty,
-          unitPrice: dbItem.price
-        });
       }
-
-      fare = calculateDeliveryFare({ itemsSubtotal, distanceKm });
     }
 
-    const newOrder = await Order.create({
-      orderType,
-      customerId,
-      assignedPartnerId: null,
-      merchantId: orderType === "food_delivery" ? merchantId : null,
-      status: "pending",
-      pickup,
-      dropoff,
-      items: verifiedItems,
-      fare,
-      paymentStatus: "unpaid"
-    });
+    const fare = Number((50 + itemsSubtotal).toFixed(2));
+    const userIdVal = userId ? Number(userId) : null;
+    const driverIdVal = driverId ? Number(driverId) : null;
 
-    return res.status(201).json({
-      message: "ትዕዛዝ በተሳካ ሁኔታ ተፈጥሯል።",
-      order: newOrder
-    });
+    const { rows } = await pool.query(
+      `INSERT INTO orders (
+        user_id, driver_id, order_type, status,
+        pickup_lat, pickup_lng, dropoff_lat, dropoff_lng, fare
+      ) VALUES ($1, $2, $3, 'pending', $4, $5, $6, $7, $8)
+      RETURNING *`,
+      [
+        userIdVal,
+        driverIdVal,
+        orderType,
+        toNum(pickupLat),
+        toNum(pickupLng),
+        toNum(dropoffLat),
+        toNum(dropoffLng),
+        fare,
+      ]
+    );
+
+    const newOrder = rows[0];
+
+    await pool.query(
+      "INSERT INTO audit_logs (actor_user_id, action, details) VALUES ($1, $2, $3::jsonb)",
+      [userIdVal, "ORDER_CREATED", JSON.stringify({ orderId: newOrder.id, orderType, fare })]
+    );
+
+    return res.status(201).json({ order: newOrder });
   } catch (error) {
     console.error("createOrder error:", error);
-    return res.status(500).json({ message: "ትዕዛዝ መፍጠር አልተቻለም።" });
+    return res.status(500).json({ error: "Failed to create order" });
   }
 };

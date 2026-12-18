@@ -1,167 +1,102 @@
-const mongoose = require("mongoose");
-const Order = require("../models/Order");
-const PartnerProfile = require("../models/PartnerProfile");
+const pool = require("../../db");
 
-const RIDE_TRANSITIONS = {
-  pending: ["accepted", "cancelled"],
-  accepted: ["arrived", "cancelled"],
-  arrived: ["in_progress", "cancelled"],
-  in_progress: ["completed", "cancelled"],
-  completed: [],
-  cancelled: []
-};
-
-const DELIVERY_TRANSITIONS = {
-  pending: ["accepted_by_merchant", "cancelled"],
-  accepted_by_merchant: ["preparing", "cancelled"],
-  preparing: ["ready_for_pickup", "cancelled"],
-  ready_for_pickup: ["picked_up", "cancelled"],
-  picked_up: ["delivered", "cancelled"],
-  delivered: [],
-  cancelled: []
-};
-
-function isValidObjectId(id) {
-  return mongoose.Types.ObjectId.isValid(id);
+function toInt(v) {
+  const n = Number(v);
+  return Number.isInteger(n) && n > 0 ? n : null;
 }
 
 exports.acceptOrder = async (req, res) => {
   try {
-    const orderId = req.params.id;
-    const partnerUserId = req.user?._id || req.body.partnerUserId;
+    const orderId = toInt(req.params.id);
+    const driverId = toInt(req.body.driverId || req.body.assignedPartnerId);
+    const actorUserId = toInt(req.body.userId || req.body.actorUserId);
 
-    if (!isValidObjectId(orderId) || !isValidObjectId(partnerUserId)) {
-      return res.status(400).json({ message: "የትዕዛዝ ወይም የተጠቃሚ መለያ ትክክል አይደለም።" });
+    if (!orderId) {
+      return res.status(400).json({ error: "Invalid order id" });
     }
 
-    const partner = await PartnerProfile.findOne({
-      userId: partnerUserId,
-      isVerified: true,
-      partnerType: { $in: ["driver", "rider"] }
-    });
-
-    if (!partner) {
-      return res.status(403).json({
-        message: "ትዕዛዝ ለመቀበል የተረጋገጠ የሹፌር ወይም የዴሊቨሪ ራይደር ፕሮፋይል ያስፈልጋል።"
-      });
-    }
-
-    const expectedOrderType = partner.partnerType === "driver" ? "ride" : "food_delivery";
-
-    const filter =
-      expectedOrderType === "ride"
-        ? {
-            _id: orderId,
-            orderType: "ride",
-            status: "pending",
-            assignedPartnerId: null
-          }
-        : {
-            _id: orderId,
-            orderType: "food_delivery",
-            status: { $in: ["pending", "accepted_by_merchant", "preparing", "ready_for_pickup"] },
-            assignedPartnerId: null
-          };
-
-    const updatedOrder = await Order.findOneAndUpdate(
-      filter,
-      {
-        $set: {
-          assignedPartnerId: partner._id,
-          ...(expectedOrderType === "ride" ? { status: "accepted" } : {}),
-          acceptedAt: new Date()
-        }
-      },
-      { new: true }
+    const { rows } = await pool.query(
+      `UPDATE orders
+       SET status = 'accepted',
+           driver_id = COALESCE($1, driver_id)
+       WHERE id = $2 AND status = 'pending'
+       RETURNING *`,
+      [driverId, orderId]
     );
 
-    if (!updatedOrder) {
-      const existing = await Order.findById(orderId).select("status assignedPartnerId orderType");
-      if (!existing) {
-        return res.status(404).json({ message: "ትዕዛዙ አልተገኘም።" });
-      }
-      if (existing.orderType !== expectedOrderType) {
-        return res.status(400).json({
-          message: `ይህ ትዕዛዝ ለ '${existing.orderType}' ነው፤ የእርስዎ መለያ ለ '${expectedOrderType}' ነው።`
-        });
-      }
-      return res.status(409).json({
-        message: "ይህ ትዕዛዝ ቀድሞ በሌላ ተቀባይ ተይዟል ወይም ተዘግቷል።"
-      });
+    if (rows.length === 0) {
+      return res.status(404).json({ error: "Order not found or already accepted" });
     }
 
-    return res.json({
-      message: "ትዕዛዙ በተሳካ ሁኔታ ተቀባይነት አግኝቷል።",
-      order: updatedOrder
-    });
+    const updatedOrder = rows[0];
+
+    await pool.query(
+      "INSERT INTO audit_logs (actor_user_id, action, details) VALUES ($1, $2, $3::jsonb)",
+      [
+        actorUserId,
+        "ORDER_ACCEPTED",
+        JSON.stringify({ orderId: updatedOrder.id, driverId: updatedOrder.driver_id }),
+      ]
+    );
+
+    return res.json({ order: updatedOrder });
   } catch (error) {
     console.error("acceptOrder error:", error);
-    return res.status(500).json({ message: "ትዕዛዝ መቀበል አልተቻለም።" });
+    return res.status(500).json({ error: "Failed to accept order" });
   }
 };
 
-exports.updateStatus = async (req, res) => {
+exports.updateOrderStatus = async (req, res) => {
   try {
-    const orderId = req.params.id;
-    const { nextStatus, reason } = req.body;
-    const actorUserId = req.user?._id || req.body.actorUserId;
+    const orderId = toInt(req.params.id);
+    const { status } = req.body;
+    const driverId = toInt(req.body.driverId || req.body.assignedPartnerId);
+    const actorUserId = toInt(req.body.userId || req.body.actorUserId);
 
-    if (!isValidObjectId(orderId)) {
-      return res.status(400).json({ message: "የትዕዛዝ መለያ ትክክል አይደለም።" });
+    if (!orderId || !status) {
+      return res.status(400).json({ error: "Valid order id and status are required" });
     }
 
-    if (!nextStatus || typeof nextStatus !== "string") {
-      return res.status(400).json({ message: "አዲሱን ሁኔታ (nextStatus) ያስገቡ።" });
-    }
-
-    const order = await Order.findById(orderId);
-    if (!order) {
-      return res.status(404).json({ message: "ትዕዛዙ አልተገኘም።" });
-    }
-
-    const transitionsMap =
-      order.orderType === "ride" ? RIDE_TRANSITIONS : DELIVERY_TRANSITIONS;
-    const allowedNextStatuses = transitionsMap[order.status] || [];
-
-    if (!allowedNextStatuses.includes(nextStatus)) {
-      return res.status(400).json({
-        message: `ከ '${order.status}' ወደ '${nextStatus}' መቀየር አይፈቀድም።`,
-        allowedNextStatuses
-      });
-    }
-
-    const setFields = {
-      status: nextStatus,
-      updatedAt: new Date()
-    };
-
-    if (nextStatus === "completed" || nextStatus === "delivered") {
-      setFields.completedAt = new Date();
-    }
-    if (nextStatus === "cancelled") {
-      setFields.cancelledAt = new Date();
-      if (reason) setFields.cancellationReason = String(reason);
-      if (isValidObjectId(actorUserId)) setFields.cancelledBy = actorUserId;
-    }
-
-    const updatedOrder = await Order.findOneAndUpdate(
-      { _id: orderId, status: order.status },
-      { $set: setFields },
-      { new: true }
+    const { rows: existingRows } = await pool.query(
+      "SELECT id, status, driver_id, order_type FROM orders WHERE id = $1",
+      [orderId]
     );
 
-    if (!updatedOrder) {
-      return res.status(409).json({
-        message: "የትዕዛዙ ሁኔታ በሌላ ሂደት ተቀይሯል፤ እባክዎ እንደገና ያሞክሩ።"
-      });
+    if (existingRows.length === 0) {
+      return res.status(404).json({ error: "Order not found" });
     }
 
-    return res.json({
-      message: `የትዕዛዝ ሁኔታ ወደ '${nextStatus}' ተቀይሯል።`,
-      order: updatedOrder
-    });
+    const existing = existingRows[0];
+
+    const { rows } = await pool.query(
+      `UPDATE orders
+       SET status = $1,
+           driver_id = COALESCE($2, driver_id)
+       WHERE id = $3
+       RETURNING *`,
+      [status, driverId, orderId]
+    );
+
+    const updatedOrder = rows[0];
+
+    await pool.query(
+      "INSERT INTO audit_logs (actor_user_id, action, details) VALUES ($1, $2, $3::jsonb)",
+      [
+        actorUserId,
+        "ORDER_STATUS_UPDATED",
+        JSON.stringify({
+          orderId: updatedOrder.id,
+          fromStatus: existing.status,
+          toStatus: status,
+          driverId: updatedOrder.driver_id,
+        }),
+      ]
+    );
+
+    return res.json({ order: updatedOrder });
   } catch (error) {
-    console.error("updateStatus error:", error);
-    return res.status(500).json({ message: "ሁኔታ ማዘመን አልተቻለም።" });
+    console.error("updateOrderStatus error:", error);
+    return res.status(500).json({ error: "Failed to update order status" });
   }
 };
+exports.updateStatus = exports.updateOrderStatus;
