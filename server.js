@@ -20,11 +20,10 @@ app.get("/health", (req, res) => {
 
 app.use("/api/orders", orderRoutes);
 app.use("/api/auth", authRoutes);
+ HEAD
+Static files & SPA/Admin fallback (ከ /api routes በታች መቀመጥ አለበት)
 
-<<<<<<< HEAD
-// Static files & SPA/Admin fallback (ከ /api routes በታች መቀመጥ አለበት)
-=======
->>>>>>> 8e1e171 (Add static/SPA fallback for /admin and remove unused mongoose startup)
+ 8e1e171 (Add static/SPA fallback for /admin and remove unused mongoose startup)
 const candidateDirs = [
   path.join(__dirname, "public"),
   path.join(__dirname, "dist"),
