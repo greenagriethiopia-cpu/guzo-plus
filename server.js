@@ -20,8 +20,8 @@ app.get("/health", (req, res) => {
 
 app.use("/api/orders", orderRoutes);
 app.use("/api/auth", authRoutes);
- HEAD
-// Static files & SPA/Admin fallback
+
+Static files & SPA/Admin fallback
 
 const candidateDirs = [
   path.join(__dirname, "public"),
