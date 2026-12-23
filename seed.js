@@ -9,7 +9,7 @@ const pool = new Pool({
 
 async function main() {
   const email = process.env.SEED_EMAIL || 'hello@guzopoplus.com';
-  const fullName = process.env.SEED_FULL_NAME || 'Guzo Admin@';
+  const fullName = process.env.SEED_FULL_NAME || 'Guzo Admin';
   const password = process.env.SEED_PASSWORD;
   if (!password) {
     throw new Error('SEED_PASSWORD environment variable ያስፈልጋል');
