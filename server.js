@@ -1,6 +1,5 @@
 require("dotenv").config();
 const http = require("http");
-const path = require("path");
 const fs = require("fs");
 const express = require("express");
 const cors = require("cors");
@@ -89,3 +88,95 @@ function start() {
 }
 
 start();
+
+// === GUZO ADMIN & DRIVER API ===
+const crypto = require("crypto");
+
+const ADMIN_EMAIL = process.env.ADMIN_EMAIL || "";
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "";
+const ADMIN_SECRET = process.env.ADMIN_SECRET || crypto.randomBytes(32).toString("hex");
+
+const drivers = [
+  {
+    id: "drv_1",
+    name: "ዳዊት በቀለ",
+    phone: "+251911000000",
+    serviceType: "ride",
+    licenseNumber: "AA-482910",
+    licenseExpiry: "2028-05-15",
+    status: "pending",
+  },
+];
+
+function signToken(email) {
+  const exp = Date.now() + 12 * 60 * 60 * 1000;
+  const payload = Buffer.from(JSON.stringify({ email, exp })).toString("base64url");
+  const sig = crypto.createHmac("sha256", ADMIN_SECRET).update(payload).digest("base64url");
+  return `${payload}.${sig}`;
+}
+
+function requireAdmin(req, res, next) {
+  const auth = req.headers.authorization || "";
+  const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+  const [payload, sig] = token.split(".");
+  if (!payload || !sig) return res.status(401).json({ error: "Unauthorized" });
+
+  const expected = crypto.createHmac("sha256", ADMIN_SECRET).update(payload).digest("base64url");
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expected);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return res.status(401).json({ error: "Invalid token" });
+  }
+  const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+  if (!data.exp || Date.now() > data.exp) return res.status(401).json({ error: "Token expired" });
+  req.admin = data;
+  next();
+}
+
+app.get("/admin", (req, res) => {
+  res.sendFile(path.join(__dirname, "public", "admin.html"));
+});
+
+app.post("/api/admin/login", (req, res) => {
+  const { email, password } = req.body || {};
+  if (!ADMIN_EMAIL || !ADMIN_PASSWORD) {
+    return res.status(500).json({ error: "Admin credentials are not configured on server" });
+  }
+  if (email !== ADMIN_EMAIL || password !== ADMIN_PASSWORD) {
+    return res.status(401).json({ error: "ኢሜይል ወይም ፓስወርድ የተሳሳተ ነው።" });
+  }
+  return res.json({ token: signToken(email), email });
+});
+
+app.post("/api/drivers/apply", (req, res) => {
+  const { name, phone, serviceType, licenseNumber, licenseExpiry } = req.body || {};
+  if (!name || !phone || !licenseNumber) {
+    return res.status(400).json({ error: "ስም፣ ስልክ እና የመንጃ ፈቃድ ቁጥር ያስፈልጋሉ።" });
+  }
+  const record = {
+    id: `drv_${Date.now()}`,
+    name,
+    phone,
+    serviceType: serviceType || "ride",
+    licenseNumber,
+    licenseExpiry: licenseExpiry || "",
+    status: "pending",
+  };
+  drivers.unshift(record);
+  return res.status(201).json({ driver: record });
+});
+
+app.get("/api/admin/drivers", requireAdmin, (req, res) => {
+  return res.json({ drivers });
+});
+
+app.post("/api/admin/drivers/:id/verify", requireAdmin, (req, res) => {
+  const { status } = req.body || {};
+  if (!["approved", "rejected", "pending"].includes(status)) {
+    return res.status(400).json({ error: "Invalid status" });
+  }
+  const drv = drivers.find((d) => d.id === req.params.id);
+  if (!drv) return res.status(404).json({ error: "Driver not found" });
+  drv.status = status;
+  return res.json({ driver: drv });
+});
