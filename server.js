@@ -286,16 +286,16 @@ app.get("/api/drivers", async (req, res) => {
     const status = req.query.status;
     const q = status
       ? await pool.query(
-          "SELECT * FROM drivers WHERE status = $1 ORDER BY created_at DESC NULLS LAST, id DESC",
+          "SELECT * FROM drivers WHERE status = $1 ORDER BY id DESC",
           [status]
         )
       : await pool.query(
-          "SELECT * FROM drivers ORDER BY created_at DESC NULLS LAST, id DESC"
+          "SELECT * FROM drivers ORDER BY id DESC"
         );
     res.json({ drivers: q.rows });
   } catch (err) {
     console.error("GET_DRIVERS_ERR:", err.message || err);
-    res.status(500).json({ error: "Failed to fetch drivers" });
+    res.status(500).json({ error: "Failed to fetch drivers", detail: err.message });
   }
 });
 
@@ -318,7 +318,7 @@ app.patch("/api/drivers/:id/status", async (req, res) => {
     res.json({ driver: result.rows[0] });
   } catch (err) {
     console.error("DRIVER_STATUS_ERR:", err.message || err);
-    res.status(500).json({ error: "Failed to update driver status" });
+    res.status(500).json({ error: "Failed to update driver status", detail: err.message });
   }
 });
 
