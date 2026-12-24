@@ -53,6 +53,13 @@
     <label for="dropoffInput">መድረሻ (Dropoff)</label>
     <input id="dropoffInput" type="text" placeholder="መድረሻ ቦታ (አማራጭ)" />
 
+        <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <button id="estimateBtn" type="button" style="width:auto;margin-top:0;background:#1d4ed8;font-size:14px;padding:9px 14px;">ርቀት & ዋጋ አስላ (KM)</button>
+      <a href="/driver" style="font-size:13px;color:#0f766e;font-weight:600;text-decoration:none;">የሾፌር ምዝገባ</a>
+      <a href="/admin" style="font-size:13px;color:#374151;font-weight:600;text-decoration:none;">አድሚን</a>
+    </div>
+    <div id="fareBox" style="margin-top:10px;font-size:14px;color:#1e3a8a;font-weight:600;"></div>
+
     <button id="requestBtn" type="button">ትዕዛዝ ላክ (Send Request)</button>
     <div id="status">ዝግጁ ነው...</div>
 
@@ -66,7 +73,31 @@
     </div>
   </div>
 
-  <script src="/socket.io/socket.io.js"></script>
+  <script src="/socket.io/socket.io.js">
+    document.getElementById('estimateBtn').addEventListener('click', async () => {
+      const fareBox = document.getElementById('fareBox');
+      const pickup = document.getElementById('pickupInput').value.trim();
+      const dropoff = document.getElementById('dropoffInput').value.trim();
+      const serviceType = document.getElementById('serviceType').value;
+      fareBox.innerText = 'ርቀት እየተሰላ ነው...';
+      try {
+        const res = await fetch('/api/fare/estimate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pickup, dropoff, serviceType })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          fareBox.innerText = '⚠️ ' + (data.error || 'ማስላት አልተቻለም');
+          return;
+        }
+        fareBox.innerText = `📏 ርቀት: ${data.distanceKm} km | ግምታዊ ዋጋ: ${data.estimatedFareBirr} ETB`;
+      } catch (e) {
+        fareBox.innerText = '⚠️ የግንኙነት ስህተት';
+      }
+    });
+
+  </script>
   <script>
     const statusEl = document.getElementById('status');
     const activeReqEl = document.getElementById('activeRequest');

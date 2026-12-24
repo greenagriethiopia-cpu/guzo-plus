@@ -36,7 +36,11 @@ const staticDir = candidateDirs.find((dir) =>
 if (staticDir) {
   app.use(express.static(staticDir));
 
-  app.get("/admin", (req, res) => {
+  app.get("/driver", (req, res) => {
+  res.sendFile(path.join(__dirname, "public", "driver.html"));
+});
+
+app.get("/admin", (req, res) => {
     const adminHtml = path.join(staticDir, "admin.html");
     if (fs.existsSync(adminHtml)) {
       return res.sendFile(adminHtml);

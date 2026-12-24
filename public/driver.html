@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ጉዞ ፖፕለስ - የሾፌር ምዝገባ</title>
+  <style>
+    body { font-family: sans-serif; background: #f3f4f6; margin: 0; padding: 20px; color: #111827; }
+    .card { max-width: 480px; margin: auto; background: #fff; padding: 22px; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.06); }
+    label { display: block; margin-top: 12px; font-weight: 600; font-size: 14px; }
+    input, select { width: 100%; padding: 10px; margin-top: 5px; border: 1px solid #d1d5db; border-radius: 8px; box-sizing: border-box; }
+    button { width: 100%; margin-top: 16px; padding: 11px; border: none; border-radius: 8px; background: #0f766e; color: #fff; font-size: 16px; font-weight: 600; cursor: pointer; }
+    #msg { margin-top: 14px; white-space: pre-wrap; font-size: 14px; }
+    .nav { margin-bottom: 12px; font-size: 13px; }
+    .nav a { color: #1d4ed8; text-decoration: none; margin-right: 12px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="nav">
+      <a href="/">← የጉዞ ገጽ</a>
+      <a href="/admin">የአስተዳደር ገጽ</a>
+    </div>
+    <h2>🪪 የሾፌር ምዝገባና የመንጃ ፈቃድ</h2>
+    <p>ለጉዞ ፖፕለስ (ታክሲ ወይም የምግብ ዴሊቨሪ) ለመመዝገብ መረጃዎን ያስገቡ።</p>
+
+    <label for="name">ሙሉ ስም</label>
+    <input id="name" type="text" placeholder="ለምሳሌ፡ ዳዊት በቀለ" required />
+
+    <label for="phone">ስልክ ቁጥር</label>
+    <input id="phone" type="tel" placeholder="+2519..." required />
+
+    <label for="serviceType">የአገልግሎት ዓይነት</label>
+    <select id="serviceType">
+      <option value="ride">ታክሲ (Ride)</option>
+      <option value="food_delivery">የምግብ ዴሊቨሪ (Food Delivery)</option>
+    </select>
+
+    <label for="licenseNumber">የመንጃ ፈቃድ ቁጥር</label>
+    <input id="licenseNumber" type="text" placeholder="ለምሳሌ፡ AA-482910" required />
+
+    <label for="licenseExpiry">የመንጃ ፈቃድ ማብቂያ ቀን</label>
+    <input id="licenseExpiry" type="date" />
+
+    <button id="submitBtn" type="button">ጥያቄ አስገባ (Apply)</button>
+    <div id="msg"></div>
+  </div>
+
+  <script>
+    const msgEl = document.getElementById('msg');
+    document.getElementById('submitBtn').addEventListener('click', async () => {
+      msgEl.style.color = '#374151';
+      msgEl.innerText = 'እየተላከ ነው...';
+
+      const payload = {
+        name: document.getElementById('name').value.trim(),
+        phone: document.getElementById('phone').value.trim(),
+        serviceType: document.getElementById('serviceType').value,
+        licenseNumber: document.getElementById('licenseNumber').value.trim(),
+        licenseExpiry: document.getElementById('licenseExpiry').value,
+      };
+
+      try {
+        const res = await fetch('/api/drivers/apply', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          msgEl.style.color = '#b91c1c';
+          msgEl.innerText = data.error || 'ማመልከቻው አልተሳካም።';
+          return;
+        }
+        msgEl.style.color = '#0f766e';
+        msgEl.innerText =
+          '✅ ጥያቄዎ ተቀባይነት አግኝቷል (ሁኔታ: ' + data.driver.status + ')\n' +
+          'መለያ ID: ' + data.driver.id + '\n' +
+          'የአስተዳደር ገጽ የመንጃ ፈቃዱን ሲያረጋግጥ ይነቃል።';
+      } catch (e) {
+        msgEl.style.color = '#b91c1c';
+        msgEl.innerText = 'የግንኙነት ስህተት ተፈጥሯል።';
+      }
+    });
+  </script>
+</body>
+</html>
