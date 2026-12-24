@@ -249,11 +249,19 @@ app.post("/api/fare/estimate", (req, res) => {
 // === GUZO TELEGRAM ADMIN NOTIFY ===
 async function notifyAdminTelegram(text) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
+
   const chatId = process.env.ADMIN_TELEGRAM_CHAT_ID;
-  if (!token || !chatId) return;
+
+  if (!token || !chatId) {
+
+    console.log("TG_LOG: missing env", { hasToken: Boolean(token), hasChatId: Boolean(chatId) });
+
+    return;
+
+  }
 
   try {
-    await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    const tgRes = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -262,7 +270,12 @@ async function notifyAdminTelegram(text) {
         disable_web_page_preview: true,
       }),
     });
+
+    const tgBody = await tgRes.text().catch(() => "");
+
+    console.log("TG_LOG:", tgRes.status, tgBody.slice(0, 240));
   } catch (err) {
-    console.error("Telegram admin notify failed:", err.message);
+console.error("TG_LOG: error", err && err.message ? err.message : err);
+    console.error("TG_LOG: Telegram admin notify failed:", err.message);
   }
 }
