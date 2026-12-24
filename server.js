@@ -232,7 +232,12 @@ app.post("/api/drivers/apply", async (req, res) => {
     return res.status(201).json({ driver });
   } catch (err) {
     console.error("Driver apply error:", err);
-    return res.status(500).json({ error: "የሾፌር ማመልከቻውን ማስቀመጥ አልተቻለም።" });
+    return res.status(500).json({
+      error: "የሾፌር ማመልከቻውን ማስቀመጥ አልተቻለም::",
+      detail: err && err.message ? err.message : String(err),
+      code: err && err.code ? err.code : null,
+    });
+  }});
   }
 });
 
