@@ -104,6 +104,6 @@ exports.createOrder = async (req, res) => {
     return res.status(201).json({ order: newOrder });
   } catch (error) {
     console.error("createOrder error:", error);
-    return res.status(500).json({ error: "Failed to create order" });
+    return res.status(500).json({ error: "Failed to create order", code: error.code, detail: error.message });
   }
 };
