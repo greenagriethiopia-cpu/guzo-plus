@@ -1,40 +1,63 @@
 <!DOCTYPE html>
 <html lang="am">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>የራይድ አፕ መፈተሻ</title>
-    <style>
-        body { font-family: Arial, sans-serif; text-align: center; padding: 20px; background: #f4f4f9; }
-        .card { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 0 10px rgba(0,0,0,0.1); max-width: 400px; margin: auto; }
-        button { background: #28a745; color: white; border: none; padding: 10px 20px; font-size: 16px; border-radius: 5px; cursor: pointer; margin-top: 10px; }
-        #status { margin-top: 15px; font-weight: bold; color: #333; }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ጉዞ ፖፕለስ - Ride Test</title>
+  <style>
+    body { font-family: sans-serif; background: #f4f4f9; padding: 24px; }
+    .card { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 0 10px rgba(0,0,0,0.1); max-width: 400px; margin: auto; }
+    button { background: #28a745; color: white; border: none; padding: 10px 20px; font-size: 16px; border-radius: 5px; cursor: pointer; margin-top: 10px; }
+    #status { margin-top: 15px; font-weight: bold; color: #333; }
+  </style>
 </head>
 <body>
+  <div class="card">
+    <h2>🚕 የራይድ አፕሊኬሽን</h2>
+    <p>ከBackend ሰርቨር ጋር መገናኘቱን ማረጋገጫ</p>
+    <button id="requestBtn" type="button">ታክሲ እዘዝ (Request Ride)</button>
+    <div id="status">ዝግጁ ነው...</div>
+  </div>
 
-    <div class="card">
-        <h2>🚖 የራይድ አፕሊኬሽን</h2>
-        <p>ከ Backend ሰርቨር ጋር መገናኘቱን ማረጋገጫ</p>
-        <button onclick="requestRide()">ታክሲ እዝዝ (Request Ride)</button>
-        <div id="status">ዝግጁ ነው...</div>
-    </div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const statusEl = document.getElementById('status');
+    const btnEl = document.getElementById('requestBtn');
 
-    <script src="/socket.io/socket.io.js"></script>
-    <script>
-        const socket = io();
+    function setStatus(text, color) {
+      statusEl.innerText = text;
+      if (color) statusEl.style.color = color;
+    }
 
-        socket.on('connect', () => {
-            document.getElementById('status').innerText = '🟢 ከሰርቨሩ ጋር ተገናኝቷል!';
-            document.getElementById('status').style.color = 'green';
-        });
+    let socket = null;
+    if (typeof io === 'function') {
+      socket = io({ transports: ['polling', 'websocket'] });
 
-        function requestRide() {
-            document.getElementById('status').innerText = '🚕 ጉዞ እየተፈለገ ነው...';
-            socket.emit('rideRequest', { user: 'ተሳፋሪ', location: 'አዲስ አበባ' });
-        }
-    </script>
+      socket.on('connect', () => {
+        setStatus('🟢 ከሰርቨሩ ጋር ተገናኝቷል! (' + socket.id + ')', 'green');
+      });
+
+      socket.on('connect_error', (err) => {
+        setStatus('🔴 ግንኙነት አልተሳካም: ' + err.message, 'red');
+      });
+
+      socket.on('rideRequestUpdate', (data) => {
+        setStatus('✅ ምላሽ ደርሷል: ' + JSON.stringify(data), 'blue');
+      });
+    } else {
+      setStatus('🔴 Socket.IO client አልተጫነም (/socket.io/socket.io.js)', 'red');
+    }
+
+    function requestRide() {
+      setStatus('🚕 ጉዞ እየተፈለገ ነው...', '#b45309');
+      if (!socket || !socket.connected) {
+        setStatus('⚠️ ከሰርቨሩ ጋር አልተገናኘም፤ እባክህ ጠብቅ ወይም reload አድርግ', 'red');
+        return;
+      }
+      socket.emit('rideRequest', { user: 'ተሳፋሪ', location: 'አዲስ አበባ' });
+    }
+
+    btnEl.addEventListener('click', requestRide);
+  </script>
 </body>
 </html>
-
-
