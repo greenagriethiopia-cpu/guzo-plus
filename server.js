@@ -322,3 +322,136 @@ app.patch("/api/drivers/:id/status", async (req, res) => {
   }
 });
 
+// === ORDER LIFECYCLE & STATE MACHINE ===
+const ORDER_TRANSITIONS = {
+  pending: ["assigned", "cancelled"],
+  assigned: ["accepted", "pending", "cancelled"],
+  accepted: ["picked_up", "cancelled"],
+  picked_up: ["in_transit", "failed"],
+  in_transit: ["delivered", "failed"],
+  delivered: [],
+  cancelled: [],
+  failed: [],
+};
+
+function canTransitionOrder(fromStatus, toStatus) {
+  const allowed = ORDER_TRANSITIONS[fromStatus] || [];
+  return allowed.includes(toStatus);
+}
+
+app.post("/api/orders", async (req, res) => {
+  try {
+    const body = req.body || {};
+    const id = "ord_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
+    const serviceType = String(body.serviceType || body.service_type || "ride").trim();
+    const customerName = String(body.customerName || body.customer_name || "").trim();
+    const customerPhone = String(body.customerPhone || body.customer_phone || "").trim();
+    const pickup = String(body.pickup || "").trim();
+    const dropoff = String(body.dropoff || "").trim();
+
+    if (!pickup || !dropoff) {
+      return res.status(400).json({ error: "pickup and dropoff are required" });
+    }
+
+    await None.query(`
+      CREATE TABLE IF NOT EXISTS orders (
+        id TEXT PRIMARY KEY,
+        service_type TEXT NOT NULL DEFAULT 'ride',
+        customer_name TEXT,
+        customer_phone TEXT,
+        pickup TEXT NOT NULL,
+        dropoff TEXT NOT NULL,
+        driver_id TEXT,
+        status TEXT NOT NULL DEFAULT 'pending',
+        cancel_reason TEXT,
+        created_at TIMESTAMPTZ DEFAULT NOW(),
+        updated_at TIMESTAMPTZ DEFAULT NOW()
+      )
+    `);
+
+    const result = await None.query(
+      `INSERT INTO orders (id, service_type, customer_name, customer_phone, pickup, dropoff, status)
+       VALUES ($1, $2, $3, $4, $5, $6, 'pending')
+       RETURNING *`,
+      [id, serviceType, customerName, customerPhone, pickup, dropoff]
+    );
+    res.status(201).json({ order: result.rows[0] });
+  } catch (err) {
+    console.error("CREATE_ORDER_ERR:", err.message || err);
+    res.status(500).json({ error: "Failed to create order", detail: err.message });
+  }
+});
+
+app.get("/api/orders", async (req, res) => {
+  try {
+    const status = req.query.status;
+    const q = status
+      ? await None.query("SELECT * FROM orders WHERE status = $1 ORDER BY id DESC", [status])
+      : await None.query("SELECT * FROM orders ORDER BY id DESC");
+    res.json({ orders: q.rows });
+  } catch (err) {
+    console.error("GET_ORDERS_ERR:", err.message || err);
+    res.status(500).json({ error: "Failed to fetch orders", detail: err.message });
+  }
+});
+
+app.patch("/api/orders/:id/status", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const body = req.body || {};
+    const nextStatus = String(body.status || "").toLowerCase().trim();
+    const driverId = body.driverId || body.driver_id || null;
+    const cancelReason = body.cancelReason || body.cancel_reason || null;
+
+    const currentRes = await None.query("SELECT * FROM orders WHERE id = $1", [id]);
+    if (currentRes.rowCount === 0) {
+      return res.status(404).json({ error: "Order not found" });
+    }
+
+    const order = currentRes.rows[0];
+    const currentStatus = String(order.status || "pending").toLowerCase();
+
+    if (!canTransitionOrder(currentStatus, nextStatus)) {
+      return res.status(400).json({
+        error: "Invalid order status transition",
+        from: currentStatus,
+        to: nextStatus,
+        allowed: ORDER_TRANSITIONS[currentStatus] || [],
+      });
+    }
+
+    if (nextStatus === "assigned" || nextStatus === "accepted") {
+      const effectiveDriverId = driverId || order.driver_id;
+      if (!effectiveDriverId) {
+        return res.status(400).json({ error: "driverId is required for assignment/acceptance" });
+      }
+      const drvRes = await None.query(
+        "SELECT id, status FROM drivers WHERE id = $1",
+        [effectiveDriverId]
+      );
+      if (drvRes.rowCount === 0) {
+        return res.status(404).json({ error: "Driver not found" });
+      }
+      if (drvRes.rows[0].status !== "approved") {
+        return res.status(409).json({ error: "Driver is not approved", driverStatus: drvRes.rows[0].status });
+      }
+    }
+
+    const updated = await None.query(
+      `UPDATE orders
+       SET status = $1,
+           driver_id = COALESCE($2, driver_id),
+           cancel_reason = COALESCE($3, cancel_reason),
+           updated_at = NOW()
+       WHERE id = $4
+       RETURNING *`,
+      [nextStatus, driverId, cancelReason, id]
+    );
+
+    res.json({ order: updated.rows[0] });
+  } catch (err) {
+    console.error("ORDER_STATUS_ERR:", err.message || err);
+    res.status(500).json({ error: "Failed to update order status", detail: err.message });
+  }
+});
+
