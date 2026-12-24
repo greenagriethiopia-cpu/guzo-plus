@@ -153,22 +153,87 @@ app.post("/api/admin/login", (req, res) => {
   return res.json({ token: signToken(email), email });
 });
 
-app.post("/api/drivers/apply", (req, res) => {
-  const { name, phone, serviceType, licenseNumber, licenseExpiry } = req.body || {};
-  if (!name || !phone || !licenseNumber) {
-    return res.status(400).json({ error: "ስም፣ ስልክ እና የመንጃ ፈቃድ ቁጥር ያስፈልጋሉ።" });
+app.post("/api/drivers/apply", async (req, res) => {
+  try {
+    const body = req.body || {};
+    const fullName = String(body.name || body.fullName || body.full_name || "").trim();
+    const phone = String(body.phone || "").trim();
+    const serviceType = String(body.serviceType || body.service_type || "ride").trim();
+    const licenseNumber = String(body.licenseNumber || body.license_number || "").trim();
+    const licenseExpiryRaw = String(body.licenseExpiry || body.license_expiry || "").trim();
+    const licenseExpiry = licenseExpiryRaw ? licenseExpiryRaw : null;
+
+    if (!fullName || !phone || !licenseNumber) {
+      return res.status(400).json({
+        error: "ሙሉ ስም፣ ስልክ ቁጥር እና የመንጃ ፈቃድ ቁጥር ያስፈልጋሉ።",
+      });
+    }
+
+    let driver;
+    if (pool) {
+      const q = `
+        INSERT INTO drivers (full_name, phone, service_type, license_number, license_expiry, status, is_online)
+        VALUES ($1, $2, $3, $4, $5, 'pending', FALSE)
+        ON CONFLICT (license_number) DO UPDATE
+          SET full_name = EXCLUDED.full_name,
+              phone = EXCLUDED.phone,
+              service_type = EXCLUDED.service_type,
+              license_expiry = COALESCE(EXCLUDED.license_expiry, drivers.license_expiry)
+        RETURNING *
+      `;
+      const { rows } = await pool.query(q, [
+        fullName,
+        phone,
+        serviceType,
+        licenseNumber,
+        licenseExpiry,
+      ]);
+      const r = rows[0];
+      driver = {
+        id: r.id,
+        name: r.full_name,
+        phone: r.phone,
+        serviceType: r.service_type,
+        licenseNumber: r.license_number,
+        licenseExpiry: r.license_expiry,
+        status: r.status,
+        isOnline: r.is_online,
+        createdAt: r.created_at,
+      };
+    } else {
+      driver = {
+        id: Date.now(),
+        name: fullName,
+        phone,
+        serviceType,
+        licenseNumber,
+        licenseExpiry,
+        status: "pending",
+        isOnline: false,
+      };
+    }
+
+    if (typeof notifyAdminTelegram === "function") {
+      await notifyAdminTelegram(
+        `🪪 አዲስ የሾፌር ማመልከቻ (#${driver.id})
+` +
+        `ስም: ${driver.name}
+` +
+        `ስልክ: ${driver.phone}
+` +
+        `አገልግሎት: ${driver.serviceType}
+` +
+        `ፈቃድ ቁጥር: ${driver.licenseNumber}
+` +
+        `ሁኔታ: ${driver.status}`
+      );
+    }
+
+    return res.status(201).json({ driver });
+  } catch (err) {
+    console.error("Driver apply error:", err);
+    return res.status(500).json({ error: "የሾፌር ማመልከቻውን ማስቀመጥ አልተቻለም።" });
   }
-  const record = {
-    id: `drv_${Date.now()}`,
-    name,
-    phone,
-    serviceType: serviceType || "ride",
-    licenseNumber,
-    licenseExpiry: licenseExpiry || "",
-    status: "pending",
-  };
-  drivers.unshift(record);
-  return res.status(201).json({ driver: record });
 });
 
 app.get("/api/admin/drivers", requireAdmin, (req, res) => {
