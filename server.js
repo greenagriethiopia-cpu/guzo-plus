@@ -248,9 +248,9 @@ app.post("/api/fare/estimate", (req, res) => {
 
 // === GUZO TELEGRAM ADMIN NOTIFY ===
 async function notifyAdminTelegram(text) {
-  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const token = process.env.TELEGRAM_BOT_TOKEN || process.env.BOT_TOKEN || process.env.TG_BOT_TOKEN;
 
-  const chatId = process.env.ADMIN_TELEGRAM_CHAT_ID;
+  const chatId = process.env.ADMIN_TELEGRAM_CHAT_ID || process.env.TELEGRAM_CHAT_ID || process.env.CHAT_ID;
 
   if (!token || !chatId) {
 
