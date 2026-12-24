@@ -9,7 +9,8 @@ function toInt(v) {
 exports.acceptOrder = async (req, res) => {
   try {
     const orderId = toInt(req.params.id);
-    const driverId = toInt(req.body.driverId || req.body.assignedPartnerId);
+    const rawDriverId = req.body.driverId || req.body.assignedPartnerId;
+    const driverId = typeof rawDriverId === "string" ? rawDriverId.trim() : (rawDriverId ?? null);
     const actorUserId = toInt(req.body.userId || req.body.actorUserId);
 
     if (!orderId) {
@@ -51,7 +52,8 @@ exports.updateOrderStatus = async (req, res) => {
   try {
     const orderId = toInt(req.params.id);
     const { status } = req.body;
-    const driverId = toInt(req.body.driverId || req.body.assignedPartnerId);
+    const rawDriverId = req.body.driverId || req.body.assignedPartnerId;
+    const driverId = typeof rawDriverId === "string" ? rawDriverId.trim() : (rawDriverId ?? null);
     const actorUserId = toInt(req.body.userId || req.body.actorUserId);
 
     if (!orderId || !status) {
@@ -68,6 +70,26 @@ exports.updateOrderStatus = async (req, res) => {
     }
 
     const existing = existingRows[0];
+    const ALLOWED_TRANSITIONS = {
+      pending: ["assigned", "cancelled"],
+      assigned: ["accepted", "cancelled", "failed"],
+      accepted: ["picked_up", "cancelled", "failed"],
+      picked_up: ["in_transit", "cancelled", "failed"],
+      in_transit: ["delivered", "cancelled", "failed"],
+      delivered: [],
+      cancelled: [],
+      failed: [],
+    };
+    const allowedNext = ALLOWED_TRANSITIONS[existing.status] || [];
+    if (status !== existing.status && !allowedNext.includes(status)) {
+      return res.status(400).json({
+        error: `Invalid transition from ${existing.status} to ${status}`,
+      });
+    }
+    if (status === "assigned" && !driverId) {
+      return res.status(400).json({ error: "Approved driverId is required for assigned status" });
+    }
+
 
     const { rows } = await pool.query(
       `UPDATE orders
