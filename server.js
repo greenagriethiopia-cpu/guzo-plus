@@ -279,3 +279,46 @@ console.error("TG_LOG: error", err && err.message ? err.message : err);
     console.error("TG_LOG: Telegram admin notify failed:", err.message);
   }
 }
+
+// === ADMIN DRIVER STATUS APPROVAL ===
+app.get("/api/drivers", async (req, res) => {
+  try {
+    const status = req.query.status;
+    const q = status
+      ? await pool.query(
+          "SELECT * FROM drivers WHERE status = $1 ORDER BY created_at DESC NULLS LAST, id DESC",
+          [status]
+        )
+      : await pool.query(
+          "SELECT * FROM drivers ORDER BY created_at DESC NULLS LAST, id DESC"
+        );
+    res.json({ drivers: q.rows });
+  } catch (err) {
+    console.error("GET_DRIVERS_ERR:", err.message || err);
+    res.status(500).json({ error: "Failed to fetch drivers" });
+  }
+});
+
+app.patch("/api/drivers/:id/status", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const status = String((req.body && req.body.status) || "").toLowerCase().trim();
+    const allowed = ["pending", "approved", "rejected", "suspended"];
+    if (!allowed.includes(status)) {
+      return res.status(400).json({ error: "Invalid status", allowed });
+    }
+
+    const result = await pool.query(
+      "UPDATE drivers SET status = $1 WHERE id = $2 RETURNING *",
+      [status, id]
+    );
+    if (result.rowCount === 0) {
+      return res.status(404).json({ error: "Driver not found" });
+    }
+    res.json({ driver: result.rows[0] });
+  } catch (err) {
+    console.error("DRIVER_STATUS_ERR:", err.message || err);
+    res.status(500).json({ error: "Failed to update driver status" });
+  }
+});
+
