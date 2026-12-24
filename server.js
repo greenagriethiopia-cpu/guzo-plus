@@ -181,3 +181,63 @@ app.post("/api/admin/drivers/:id/verify", requireAdmin, (req, res) => {
   drv.status = status;
   return res.json({ driver: drv });
 });
+
+// === GUZO FARE ESTIMATOR ===
+const ADDIS_HUBS = {
+  "ሜክሲኮ": { lat: 9.0108, lng: 38.7503 },
+  "አራብሳ": { lat: 9.0195, lng: 38.8785 },
+  "ቦሌ": { lat: 8.9958, lng: 38.7890 },
+  "ፒያሳ": { lat: 9.0365, lng: 38.7525 },
+  "መገናኛ": { lat: 9.0205, lng: 38.8025 },
+  "ላፍቶ": { lat: 8.9600, lng: 38.7450 },
+  "አዲስ አበባ": { lat: 9.0300, lng: 38.7400 },
+};
+
+function haversineKm(a, b) {
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const x =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+}
+
+function resolvePoint(label, lat, lng) {
+  if (typeof lat === "number" && typeof lng === "number") return { lat, lng };
+  const key = String(label || "").trim();
+  if (ADDIS_HUBS[key]) return ADDIS_HUBS[key];
+  for (const [k, v] of Object.entries(ADDIS_HUBS)) {
+    if (key.includes(k)) return v;
+  }
+  return null;
+}
+
+app.post("/api/fare/estimate", (req, res) => {
+  const { pickup, dropoff, pickupLat, pickupLng, dropoffLat, dropoffLng, serviceType } = req.body || {};
+  const p1 = resolvePoint(pickup, pickupLat, pickupLng);
+  const p2 = resolvePoint(dropoff, dropoffLat, dropoffLng);
+
+  if (!p1 || !p2) {
+    return res.status(400).json({
+      error: "መነሻ ወይም መድረሻ መጋጠሚያ አልተገኘም (GPS ወይም የሚታወቅ የአዲስ አበባ ቦታ ያስገቡ)።",
+    });
+  }
+
+  const straightKm = haversineKm(p1, p2);
+  const roadKm = Number((straightKm * 1.25).toFixed(2));
+  const isDelivery = serviceType === "food_delivery";
+  const baseFare = isDelivery ? 60 : 80;
+  const perKm = isDelivery ? 20 : 25;
+  const estimatedFareBirr = Math.round(baseFare + roadKm * perKm);
+
+  return res.json({
+    pickup,
+    dropoff,
+    serviceType: serviceType || "ride",
+    distanceKm: roadKm,
+    estimatedFareBirr,
+    currency: "ETB",
+  });
+});
