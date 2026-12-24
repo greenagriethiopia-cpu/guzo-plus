@@ -81,13 +81,16 @@
       });
 
       socket.on('rideRequestUpdate', (payload) => {
-        if (payload && payload.requestId) {
-          currentRequestId = payload.requestId;
+        const reqId = (payload && (payload.requestId || (payload.data && payload.data.requestId))) || currentRequestId;
+        if (reqId) {
+          currentRequestId = reqId;
           acceptBtn.disabled = false;
           declineBtn.disabled = false;
+          const d = (payload && payload.data) || {};
           activeReqEl.innerText =
-            'ID: ' + payload.requestId +
-            ' | ሁኔታ: ' + (payload.status || 'received');
+            'ID: ' + reqId +
+            ' | ' + (d.pickup || '') + ' → ' + (d.dropoff || '') +
+            ' | ሁኔታ: ' + ((payload && payload.status) || 'received');
         }
         setStatus('✅ ምላሽ ደርሷል:\n' + JSON.stringify(payload, null, 2), '#1d4ed8');
       });
