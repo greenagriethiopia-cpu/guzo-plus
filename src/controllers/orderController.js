@@ -1,4 +1,5 @@
-const pool = require("../../db");
+const _db = require("../../db");
+const pool = (_db && typeof _db.query === "function") ? _db : (_db && _db.pool);
 
 function toNum(v) {
   const n = Number(v);
