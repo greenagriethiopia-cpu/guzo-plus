@@ -3,36 +3,75 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ጉዞ ፖፕለስ - Ride Test</title>
+  <title>ጉዞ ፖፕለስ - ቀጥታ ትዕዛዝ</title>
   <style>
-    body { font-family: sans-serif; background: #f4f4f9; padding: 24px; }
-    .card { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 0 10px rgba(0,0,0,0.1); max-width: 400px; margin: auto; }
-    button { background: #28a745; color: white; border: none; padding: 10px 20px; font-size: 16px; border-radius: 5px; cursor: pointer; margin-top: 10px; }
-    #status { margin-top: 15px; font-weight: bold; color: #333; }
+    body { font-family: sans-serif; background: #f4f4f9; padding: 20px; }
+    .card { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 0 10px rgba(0,0,0,0.08); max-width: 440px; margin: auto; }
+    label { display: block; margin-top: 10px; font-weight: bold; font-size: 14px; }
+    input, select { width: 100%; padding: 9px; margin-top: 4px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; }
+    button { width: 100%; background: #28a745; color: white; border: none; padding: 11px 18px; font-size: 16px; border-radius: 6px; cursor: pointer; margin-top: 14px; }
+    #status { margin-top: 14px; font-weight: bold; color: #333; white-space: pre-wrap; word-break: break-word; }
+    .driver-box { margin-top: 18px; padding-top: 14px; border-top: 1px solid #e5e7eb; }
+    .row { display: flex; gap: 8px; margin-top: 8px; }
+    .accept { background: #0f766e; }
+    .decline { background: #b91c1c; }
   </style>
 </head>
 <body>
   <div class="card">
-    <h2>🚕 የራይድ አፕሊኬሽን</h2>
-    <p>ከBackend ሰርቨር ጋር መገናኘቱን ማረጋገጫ</p>
-    <button id="requestBtn" type="button">ታክሲ እዘዝ (Request Ride)</button>
+    <h2>🚕 ጉዞ ፖፕለስ — ቀጥታ ሙከራ</h2>
+    <p>ከBackend ሰርቨር ጋር የራይድ እና የዴሊቨሪ ትዕዛዝ መለዋወጫ</p>
+
+    <label for="userInput">የተሳፋሪ / ደንበኛ ስም</label>
+    <input id="userInput" type="text" value="ተሳፋሪ" placeholder="ስም ያስገቡ" />
+
+    <label for="serviceType">የአገልግሎት ዓይነት</label>
+    <select id="serviceType">
+      <option value="ride">ታክሲ (Ride)</option>
+      <option value="food_delivery">የምግብ ዴሊቨሪ (Food Delivery)</option>
+    </select>
+
+    <label for="pickupInput">መነሻ (Pickup)</label>
+    <input id="pickupInput" type="text" value="አዲስ አበባ" placeholder="መነሻ ቦታ" />
+
+    <label for="dropoffInput">መድረሻ (Dropoff)</label>
+    <input id="dropoffInput" type="text" placeholder="መድረሻ ቦታ (አማራጭ)" />
+
+    <button id="requestBtn" type="button">ትዕዛዝ ላክ (Send Request)</button>
     <div id="status">ዝግጁ ነው...</div>
+
+    <div class="driver-box">
+      <h3>🧭 የአሽከርካሪ / Dispatch ምላሽ</h3>
+      <div id="activeRequest">ምንም የመጣ ትዕዛዝ የለም።</div>
+      <div class="row">
+        <button id="acceptBtn" class="accept" type="button" disabled>ተቀበል (Accept)</button>
+        <button id="declineBtn" class="decline" type="button" disabled>ውድቅ አድርግ (Decline)</button>
+      </div>
+    </div>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
   <script>
     const statusEl = document.getElementById('status');
-    const btnEl = document.getElementById('requestBtn');
+    const activeReqEl = document.getElementById('activeRequest');
+    const requestBtn = document.getElementById('requestBtn');
+    const acceptBtn = document.getElementById('acceptBtn');
+    const declineBtn = document.getElementById('declineBtn');
+
+    let currentRequestId = null;
 
     function setStatus(text, color) {
       statusEl.innerText = text;
       if (color) statusEl.style.color = color;
     }
 
-    let socket = null;
-    if (typeof io === 'function') {
-      socket = io({ transports: ['polling', 'websocket'] });
+    const socket = typeof io === 'function'
+      ? io({ transports: ['polling', 'websocket'] })
+      : null;
 
+    if (!socket) {
+      setStatus('🔴 Socket.IO client አልተጫነም', 'red');
+    } else {
       socket.on('connect', () => {
         setStatus('🟢 ከሰርቨሩ ጋር ተገናኝቷል! (' + socket.id + ')', 'green');
       });
@@ -41,23 +80,64 @@
         setStatus('🔴 ግንኙነት አልተሳካም: ' + err.message, 'red');
       });
 
-      socket.on('rideRequestUpdate', (data) => {
-        setStatus('✅ ምላሽ ደርሷል: ' + JSON.stringify(data), 'blue');
+      socket.on('rideRequestUpdate', (payload) => {
+        if (payload && payload.requestId) {
+          currentRequestId = payload.requestId;
+          acceptBtn.disabled = false;
+          declineBtn.disabled = false;
+          activeReqEl.innerText =
+            'ID: ' + payload.requestId +
+            ' | ሁኔታ: ' + (payload.status || 'received');
+        }
+        setStatus('✅ ምላሽ ደርሷል:\n' + JSON.stringify(payload, null, 2), '#1d4ed8');
       });
-    } else {
-      setStatus('🔴 Socket.IO client አልተጫነም (/socket.io/socket.io.js)', 'red');
+
+      socket.on('rideResponseUpdate', (payload) => {
+        setStatus('🚖 የአሽከርካሪ ውሳኔ:\n' + JSON.stringify(payload, null, 2), '#0f766e');
+        if (payload && (payload.decision === 'accepted' || payload.decision === 'declined')) {
+          acceptBtn.disabled = true;
+          declineBtn.disabled = true;
+        }
+      });
     }
 
-    function requestRide() {
-      setStatus('🚕 ጉዞ እየተፈለገ ነው...', '#b45309');
+    requestBtn.addEventListener('click', () => {
+      const user = document.getElementById('userInput').value.trim() || 'ተሳፋሪ';
+      const serviceType = document.getElementById('serviceType').value;
+      const pickup = document.getElementById('pickupInput').value.trim() || 'አዲስ አበባ';
+      const dropoff = document.getElementById('dropoffInput').value.trim();
+
       if (!socket || !socket.connected) {
         setStatus('⚠️ ከሰርቨሩ ጋር አልተገናኘም፤ እባክህ ጠብቅ ወይም reload አድርግ', 'red');
         return;
       }
-      socket.emit('rideRequest', { user: 'ተሳፋሪ', location: 'አዲስ አበባ' });
+
+      const requestId = 'req_' + Date.now();
+      currentRequestId = requestId;
+      setStatus('🚕 ትዕዛዝ እየተላከ ነው...', '#b45309');
+
+      socket.emit('rideRequest', {
+        requestId,
+        user,
+        serviceType,
+        pickup,
+        location: pickup,
+        dropoff
+      });
+    });
+
+    function sendDecision(decision) {
+      if (!socket || !socket.connected || !currentRequestId) return;
+      socket.emit('rideResponse', {
+        requestId: currentRequestId,
+        decision,
+        driverNote: decision === 'accepted' ? 'አሽከርካሪ ተነስቷል' : 'በአቅራቢያ አሽከርካሪ የለም',
+        timestamp: new Date().toISOString()
+      });
     }
 
-    btnEl.addEventListener('click', requestRide);
+    acceptBtn.addEventListener('click', () => sendDecision('accepted'));
+    declineBtn.addEventListener('click', () => sendDecision('declined'));
   </script>
 </body>
 </html>
