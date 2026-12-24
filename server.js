@@ -353,7 +353,7 @@ app.post("/api/orders", async (req, res) => {
       return res.status(400).json({ error: "pickup and dropoff are required" });
     }
 
-    await None.query(`
+    await pool.query(`
       CREATE TABLE IF NOT EXISTS orders (
         id TEXT PRIMARY KEY,
         service_type TEXT NOT NULL DEFAULT 'ride',
@@ -369,7 +369,7 @@ app.post("/api/orders", async (req, res) => {
       )
     `);
 
-    const result = await None.query(
+    const result = await pool.query(
       `INSERT INTO orders (id, service_type, customer_name, customer_phone, pickup, dropoff, status)
        VALUES ($1, $2, $3, $4, $5, $6, 'pending')
        RETURNING *`,
@@ -386,8 +386,8 @@ app.get("/api/orders", async (req, res) => {
   try {
     const status = req.query.status;
     const q = status
-      ? await None.query("SELECT * FROM orders WHERE status = $1 ORDER BY id DESC", [status])
-      : await None.query("SELECT * FROM orders ORDER BY id DESC");
+      ? await pool.query("SELECT * FROM orders WHERE status = $1 ORDER BY id DESC", [status])
+      : await pool.query("SELECT * FROM orders ORDER BY id DESC");
     res.json({ orders: q.rows });
   } catch (err) {
     console.error("GET_ORDERS_ERR:", err.message || err);
@@ -403,7 +403,7 @@ app.patch("/api/orders/:id/status", async (req, res) => {
     const driverId = body.driverId || body.driver_id || null;
     const cancelReason = body.cancelReason || body.cancel_reason || null;
 
-    const currentRes = await None.query("SELECT * FROM orders WHERE id = $1", [id]);
+    const currentRes = await pool.query("SELECT * FROM orders WHERE id = $1", [id]);
     if (currentRes.rowCount === 0) {
       return res.status(404).json({ error: "Order not found" });
     }
@@ -425,7 +425,7 @@ app.patch("/api/orders/:id/status", async (req, res) => {
       if (!effectiveDriverId) {
         return res.status(400).json({ error: "driverId is required for assignment/acceptance" });
       }
-      const drvRes = await None.query(
+      const drvRes = await pool.query(
         "SELECT id, status FROM drivers WHERE id = $1",
         [effectiveDriverId]
       );
@@ -437,7 +437,7 @@ app.patch("/api/orders/:id/status", async (req, res) => {
       }
     }
 
-    const updated = await None.query(
+    const updated = await pool.query(
       `UPDATE orders
        SET status = $1,
            driver_id = COALESCE($2, driver_id),
