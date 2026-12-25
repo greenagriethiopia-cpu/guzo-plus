@@ -55,7 +55,8 @@ exports.updateOrderStatus = async (req, res) => {
     const { status } = req.body;
     const rawDriverId = req.body.driverId || req.body.assignedPartnerId;
     const driverId = typeof rawDriverId === "string" ? rawDriverId.trim() : (rawDriverId ?? null);
-    const actorUserId = toInt(req.body.userId || req.body.actorUserId);
+    const rawActor = req.body?.userId ?? req.body?.actorUserId;
+      const actorUserId = rawActor === undefined || rawActor === null || String(rawActor).trim() === "" ? null : String(rawActor).trim();
 
     if (!orderId || !status) {
       return res.status(400).json({ error: "Valid order id and status are required" });
