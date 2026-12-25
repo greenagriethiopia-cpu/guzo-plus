@@ -121,7 +121,7 @@ exports.updateOrderStatus = async (req, res) => {
     return res.json({ order: updatedOrder });
   } catch (error) {
     console.error("updateOrderStatus error:", error);
-    return res.status(500).json({ error: "Failed to update order status", code: error.code });
+    return res.status(500).json({ error: "Failed to update order status", code: error.code, detail: error.detail, message: error.message });
   }
 };
 exports.updateStatus = exports.updateOrderStatus;
