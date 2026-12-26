@@ -410,6 +410,45 @@ app.patch("/api/orders/:id/status", async (req, res) => {
 
     const order = currentRes.rows[0];
     const currentStatus = String(order.status || "pending").toLowerCase();
+app.get("/api/restaurants", async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      "SELECT id, name, phone, address, is_active FROM restaurants WHERE is_active = TRUE ORDER BY id DESC"
+    );
+    res.json({ restaurants: rows });
+  } catch (err) {
+    console.error("GET_RESTAURANTS_ERR:", err.message || err);
+    res.status(500).json({ error: "Failed to fetch restaurants" });
+  }
+});
+
+app.post("/api/orders/food", async (req, res) => {
+  try {
+    const body = req.body || {};
+    const id = "ord_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
+    const customerName = String(body.customerName || body.customer_name || "").trim();
+    const customerPhone = String(body.customerPhone || body.customer_phone || "").trim();
+    const pickup = String(body.pickup || body.restaurant_name || "Restaurant").trim();
+    const dropoff = String(body.dropoff || body.delivery_address || "").trim();
+    const items = Array.isArray(body.items) ? body.items : [];
+
+    if (!dropoff || items.length === 0) {
+      return res.status(400).json({ error: "dropoff/delivery_address and items are required" });
+    }
+
+    const result = await pool.query(
+      `INSERT INTO orders (id, service_type, customer_name, customer_phone, pickup, dropoff, status)
+       VALUES ($1, 'food_delivery', $2, $3, $4, $5, 'pending')
+       RETURNING *`,
+      [id, customerName, customerPhone, pickup, dropoff]
+    );
+
+    res.status(201).json({ order: result.rows[0], items });
+  } catch (err) {
+    console.error("CREATE_FOOD_ORDER_ERR:", err.message || err);
+    res.status(500).json({ error: "Failed to create food order", detail: err.message });
+  }
+});
 
     if (!canTransitionOrder(currentStatus, nextStatus)) {
       return res.status(400).json({
