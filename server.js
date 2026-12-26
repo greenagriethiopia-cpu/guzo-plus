@@ -478,11 +478,12 @@ app.post("/api/orders/food", async (req, res) => {
       return res.status(400).json({ error: "dropoff/delivery_address and items are required" });
     }
 
+    const deliveryFee = Number(body?.delivery_fee ?? body?.deliveryFee ?? 0) || 0;
     const result = await pool.query(
-      `INSERT INTO orders (id, service_type, customer_name, customer_phone, pickup, dropoff, status)
-       VALUES ($1, 'food_delivery', $2, $3, $4, $5, 'pending')
+      `INSERT INTO orders (service_type, customer_name, customer_phone, pickup, dropoff, status, items, delivery_fee)
+       VALUES ('food_delivery', $1, $2, $3, $4, 'pending', $5::jsonb, $6)
        RETURNING *`,
-      [id, customerName, customerPhone, pickup, dropoff]
+      [customerName, customerPhone, pickup, dropoff, JSON.stringify(items || []), deliveryFee]
     );
 
     res.status(201).json({ order: result.rows[0], items });
