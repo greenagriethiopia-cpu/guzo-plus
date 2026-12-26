@@ -547,7 +547,59 @@
       );
     }
 
-    function submitRequest() {
+    
+const API_BASE = "https://guzo-plus-05wo.onrender.com";
+
+function mapFoodItemsForApi() {
+  const result = [];
+  for (const item of FOOD_MENU) {
+    const chk = document.getElementById("menu-chk-" + item.id);
+    const qtyEl = document.getElementById("menu-qty-" + item.id);
+    if (chk && chk.checked) {
+      const qty = Math.max(1, Number(qtyEl && qtyEl.value) || 1);
+      result.push({ name: item.name, qty, price: item.price });
+    }
+  }
+  return result;
+}
+
+async function createOrderOnServer(isDelivery, payload) {
+  const endpoint = isDelivery ? "/api/orders/food" : "/api/orders";
+  const res = await fetch(`${API_BASE}${endpoint}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `HTTP_${res.status}`);
+  return data.order || data;
+}
+
+async function syncOrdersFromServer() {
+  try {
+    const res = await fetch(`${API_BASE}/api/orders`);
+    if (!res.ok) return;
+    const data = await res.json();
+    const list = Array.isArray(data) ? data : (data.orders || []);
+    const ordersContainer = document.getElementById("adminOrders");
+    const statOrders = document.getElementById("statOrders");
+    if (!ordersContainer) return;
+    if (statOrders) statOrders.textContent = String(list.length);
+    ordersContainer.innerHTML = !list.length
+      ? '<div class="item-card">ምንም ትዕዛዝ የለም</div>'
+      : list.map((o) => `
+          <div class="item-card">
+            <strong>#${o.id}</strong> — ${o.service_type || o.order_type || ""} | <strong>${o.delivery_fee || o.fare || 0} ብር</strong>
+            <span class="badge">${o.status || "pending"}</span><br>
+            ${o.customer_name || ""} (${o.customer_phone || ""}) | ${o.pickup || ""} → ${o.dropoff || ""}<br>
+            <small>${o.created_at || ""}</small>
+          </div>`).join("");
+  } catch (err) {
+    console.warn("ADMIN_SYNC_ERR:", err.message);
+  }
+}
+
+async function submitRequest() {
       if (!getLoggedInCustomer()) {
         switchTab("login", document.getElementById("tab-login"));
         return;
@@ -692,6 +744,7 @@
     }
 
     function renderAdmin() {
+  syncOrdersFromServer();
       const orders = loadList(STORAGE_KEYS.orders);
       const drivers = loadList(STORAGE_KEYS.drivers);
       const revenue = orders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
