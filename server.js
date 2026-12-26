@@ -250,6 +250,6 @@ app.post("/api/orders/food", async (req, res) => {
 });
 
 
-app.listen(PORT, () => {
+server.listen(PORT, () => {
   console.log(`Server listening on port ${PORT}`);
 });
