@@ -9,6 +9,12 @@ const path = require("path");
 const orderRoutes = require("./src/routes/orderRoutes");
 const authRoutes = require("./src/routes/authRoutes");
 
+const { Pool } = require("pg");
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: process.env.DATABASE_URL ? { rejectUnauthorized: false } : false,
+});
+
 const app = express();
 
 app.use(cors());
@@ -85,6 +91,42 @@ io.on("connection", (socket) => {
 });
 
 const PORT = process.env.PORT || 5000;
+
+
+app.get("/api/restaurants", async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      "SELECT id, name, phone, address, is_active FROM restaurants WHERE is_active = TRUE ORDER BY id DESC"
+    );
+    res.json({ restaurants: rows });
+  } catch (err) {
+    console.error("GET_RESTAURANTS_ERR:", err.message || err);
+    res.status(500).json({ error: "Failed to fetch restaurants", detail: err.message });
+  }
+});
+
+app.post("/api/orders/food", async (req, res) => {
+  try {
+    const body = req.body || {};
+    const id = "ord_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
+    const customerName = String(body.customerName || body.customer_name || "").trim();
+    const customerPhone = String(body.customerPhone || body.customer_phone || "").trim();
+    const pickup = String(body.pickup || body.restaurant_name || "Restaurant").trim();
+    const dropoff = String(body.dropoff || body.delivery_address || "").trim();
+    const items = Array.isArray(body.items) ? body.items : [];
+    if (!dropoff || items.length === 0) {
+      return res.status(400).json({ error: "dropoff/delivery_address and items are required" });
+    }
+    const result = await pool.query(
+      "INSERT INTO orders (id, service_type, customer_name, customer_phone, pickup, dropoff, status) VALUES ($1, 'food_delivery', $2, $3, $4, $5, 'pending') RETURNING *",
+      [id, customerName, customerPhone, pickup, dropoff]
+    );
+    res.status(201).json({ order: result.rows[0], items });
+  } catch (err) {
+    console.error("CREATE_FOOD_ORDER_ERR:", err.message || err);
+    res.status(500).json({ error: "Failed to create food order", detail: err.message });
+  }
+});
 
 function start() {
   server.listen(PORT, () => {
