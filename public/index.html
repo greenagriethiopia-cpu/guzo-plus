@@ -246,10 +246,26 @@
     document.querySelectorAll("img").forEach((img) => {
       const applySvg = () => {
         img.onerror = null;
-        img.src = "/logo.svg?v=10";
+        img.src = "/icon-512x512.png?v=13";
       };
       if (!img.complete || img.naturalWidth === 0) applySvg();
       img.addEventListener("error", applySvg, { once: true });
+    });
+  });
+</script>
+
+
+<script id="guzo-force-logo">
+  document.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll("img").forEach((img) => {
+      const src = img.getAttribute("src") || "";
+      if (!src || src.includes("logo") || src.includes("icon-512x512")) {
+        img.onerror = null;
+        img.src = "/icon-512x512.png?v=13";
+        img.style.display = "block";
+        img.style.opacity = "1";
+        img.style.visibility = "visible";
+      }
     });
   });
 </script>

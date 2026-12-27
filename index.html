@@ -168,7 +168,7 @@
       <div class="brand-header">
         <div class="brand-logo-wrap">
           <img
-            src="/logo.png?v=2"
+            src="/icon-512x512.png?v=13"
             alt="Guzo Poplus Logo"
             onerror="this.style.display='none'; document.getElementById('fallbackLogo').style.display='block';"
           />
@@ -845,5 +845,21 @@ async function submitRequest() {
     applySessionGates();
     updatePrice();
   </script>
+
+<script id="guzo-force-logo">
+  document.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll("img").forEach((img) => {
+      const src = img.getAttribute("src") || "";
+      if (!src || src.includes("logo") || src.includes("icon-512x512")) {
+        img.onerror = null;
+        img.src = "/icon-512x512.png?v=13";
+        img.style.display = "block";
+        img.style.opacity = "1";
+        img.style.visibility = "visible";
+      }
+    });
+  });
+</script>
+
 </body>
 </html>
