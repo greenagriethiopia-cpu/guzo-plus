@@ -106,77 +106,36 @@
     .badge.approved { background: #d1fae5; color: #065f46; }
   </style>
 
-<style id="guzo-brand-theme">
+
+<style id="guzo-final-brand">
   :root {
-    --bg: #0b1d36;
-    --surface: #ffffff;
-    --surface-soft: #f1f5f9;
-    --ink: #0f172a;
-    --muted: #475569;
-    --navy: #0b1d36;
-    --navy-2: #132c4e;
-    --orange: #ea580c;
-    --orange-hover: #c2410c;
-    --green: #15803d;
-    --gold: #d97706;
-    --border: #cbd5e1;
+    --gp-navy: #0b1d36;
+    --gp-navy-2: #132c4e;
+    --gp-orange: #ea580c;
+    --gp-gold: #d97706;
+    --gp-green: #15803d;
   }
-  body {
-    background: radial-gradient(circle at top right, #132c4e 0%, #0b1d36 55%, #071324 100%) !important;
-    color: var(--ink) !important;
+  html, body {
+    background: #0b1d36 !important;
+    color: #0f172a !important;
   }
-  .card {
-    background: var(--surface) !important;
-    border: 1px solid rgba(217, 119, 6, 0.25) !important;
-    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25) !important;
-  }
-  .brand-header {
-    background: linear-gradient(135deg, #0b1d36 0%, #16335c 100%) !important;
-    color: #ffffff !important;
-    border-bottom: 3px solid var(--orange) !important;
-  }
-  .tab-btn.active {
-    background: var(--orange) !important;
-    color: #ffffff !important;
-    border-color: var(--orange) !important;
-  }
-  .btn {
-    background: linear-gradient(135deg, #ea580c 0%, #d97706 100%) !important;
-    color: #ffffff !important;
-  }
-  .btn:hover {
-    background: var(--orange-hover) !important;
-  }
-  .btn-secondary {
+  .container .card, .card {
     background: #ffffff !important;
-    color: var(--navy) !important;
-    border: 1.5px solid var(--green) !important;
+    border: 1px solid rgba(217, 119, 6, 0.35) !important;
   }
-  .fare-box {
-    background: #fff7ed !important;
-    border: 1px solid #fdba74 !important;
-  }
-  .menu-box {
-    background: #f0fdf4 !important;
-    border: 1px solid #86efac !important;
-  }
-  .badge.approved {
-    background: #dcfce7 !important;
-    color: var(--green) !important;
-  }
-</style>
-
-
-<style id="guzo-header-logo">
-  .brand-header {
+  .brand-header, header, .header {
     display: flex !important;
     align-items: center !important;
     gap: 14px !important;
+    background: linear-gradient(135deg, #0b1d36 0%, #16335c 100%) !important;
+    color: #ffffff !important;
+    border-bottom: 3px solid #ea580c !important;
     padding: 16px 18px !important;
   }
   .brand-logo-wrap {
     width: 64px !important;
     height: 64px !important;
+    min-width: 64px !important;
     border-radius: 14px !important;
     background: #0b1d36 !important;
     border: 2px solid #d97706 !important;
@@ -184,13 +143,21 @@
     align-items: center !important;
     justify-content: center !important;
     overflow: hidden !important;
-    flex-shrink: 0 !important;
   }
-  .brand-logo-wrap img {
+  .brand-logo-wrap img, .brand-logo-wrap svg {
     width: 100% !important;
     height: 100% !important;
     object-fit: cover !important;
     display: block !important;
+  }
+  .tab-btn.active {
+    background: #ea580c !important;
+    color: #ffffff !important;
+    border-color: #ea580c !important;
+  }
+  .btn, button.primary {
+    background: linear-gradient(135deg, #ea580c 0%, #d97706 100%) !important;
+    color: #ffffff !important;
   }
 </style>
 
@@ -201,7 +168,7 @@
       <div class="brand-header">
         <div class="brand-logo-wrap">
           <img
-            src="./logo.png"
+            src="/logo.png?v=2"
             alt="Guzo Poplus Logo"
             onerror="this.style.display='none'; document.getElementById('fallbackLogo').style.display='block';"
           />
