@@ -18,6 +18,26 @@
   </style>
 
 
+
+<style id="guzo-banner-merge">
+  .brand-badge, .brand-box, [class*="brand-card"] {
+    background: #0b1d36 !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(217, 119, 6, 0.55) !important;
+    border-radius: 16px !important;
+    padding: 16px !important;
+    text-align: center !important;
+  }
+  .brand-badge img, .brand-box img, [class*="brand-card"] img {
+    max-width: 240px !important;
+    width: 100% !important;
+    height: auto !important;
+    margin: 0 auto 8px auto !important;
+    display: block !important;
+    border-radius: 12px !important;
+  }
+</style>
+
 </head>
 <body>
   <div class="card">
@@ -226,7 +246,7 @@
     document.querySelectorAll("img").forEach((img) => {
       const applySvg = () => {
         img.onerror = null;
-        img.src = "/logo.svg?v=9";
+        img.src = "/logo.svg?v=10";
       };
       if (!img.complete || img.naturalWidth === 0) applySvg();
       img.addEventListener("error", applySvg, { once: true });
