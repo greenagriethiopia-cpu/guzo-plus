@@ -50,13 +50,11 @@ exports.createOrder = async (req, res) => {
       dropoffLng,
       items = [],
     } = req.body;
-
   const body = req.body || {};
   const customerName = String(body.customer_name ?? body.customerName ?? "").trim();
   const customerPhone = String(body.customer_phone ?? body.customerPhone ?? "").trim();
   const pickupAddr = String(body.pickup ?? body.pickup_address ?? body.pickupAddress ?? "").trim();
   const dropoffAddr = String(body.dropoff ?? body.dropoff_address ?? body.dropoffAddress ?? "").trim();
-
 
     const ids = Array.isArray(items)
       ? items
@@ -85,20 +83,25 @@ exports.createOrder = async (req, res) => {
     const driverIdVal = driverId ? Number(driverId) : null;
 
     const { rows } = await pool.query(
-      `INSERT INTO orders (
+      INSERT INTO orders (
         user_id, driver_id, order_type, status,
-        pickup_lat, pickup_lng, dropoff_lat, dropoff_lng, fare
-      , customer_name, customer_phone, pickup, dropoff) VALUES ($1, $2, $3, 'pending', $4, $5, $6, $7, $8, $EXTRA_1, $EXTRA_2, $EXTRA_3, $EXTRA_4)
+        pickup_lat, pickup_lng, dropoff_lat, dropoff_lng, fare,
+        customer_name, customer_phone, pickup, dropoff
+      ) VALUES ($1, $2, $3, 'pending', $4, $5, $6, $7, $8, $9, $10, $11, $12)
       RETURNING *`,
       [
         userIdVal,
-        driverIdVal,
+        null,
         orderType,
         toNum(pickupLat),
         toNum(pickupLng),
         toNum(dropoffLat),
         toNum(dropoffLng),
         fare,
+        customerName,
+        customerPhone,
+        pickupAddr,
+        dropoffAddr,
       ]
     );
 
