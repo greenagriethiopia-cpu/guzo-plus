@@ -162,10 +162,15 @@
 </style>
 
 
+
 <style id="guzo-card-text-fix">
   .card, .panel, .box, form, .form-card, .order-card, [class*="card"],
   .card p, .card span, .card div, .card label,
   [class*="card"] p, [class*="card"] span, [class*="card"] div, [class*="card"] label {
+    color: #b45309 !important;
+  }
+  .card input, .card select, .card textarea,
+  [class*="card"] input, [class*="card"] select, [class*="card"] textarea {
     color: #0b1d36 !important;
   }
   .brand-badge, .brand-box, [class*="brand-card"], [class*="brand-banner"],
@@ -173,7 +178,7 @@
     color: #ffffff !important;
   }
   .card a, [class*="card"] a {
-    color: #ea580c !important;
+    color: #d97706 !important;
   }
 </style>
 
@@ -184,7 +189,7 @@
       <div class="brand-header">
         <div class="brand-logo-wrap">
           <img
-            src="/icon-512x512.png?v=14"
+            src="/icon-512x512.png?v=15"
             alt="Guzo Poplus Logo"
             onerror="this.style.display='none'; document.getElementById('fallbackLogo').style.display='block';"
           />
@@ -868,7 +873,7 @@ async function submitRequest() {
       const src = img.getAttribute("src") || "";
       if (!src || src.includes("logo") || src.includes("icon-512x512")) {
         img.onerror = null;
-        img.src = "/icon-512x512.png?v=14";
+        img.src = "/icon-512x512.png?v=15";
         img.style.display = "block";
         img.style.opacity = "1";
         img.style.visibility = "visible";
