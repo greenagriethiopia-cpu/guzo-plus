@@ -137,6 +137,9 @@ app.post("/api/orders/food", async (req, res) => {
   }
 });
 
+
+app.get("/api/health", (req, res) => res.json({ ok: true, service: "guzo-plus" }));
+
 app.get("/api/orders", async (req, res) => {
   try {
     const status = req.query.status;
