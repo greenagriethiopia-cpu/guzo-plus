@@ -226,7 +226,7 @@
     document.querySelectorAll("img").forEach((img) => {
       const applySvg = () => {
         img.onerror = null;
-        img.src = "/logo.svg?v=5";
+        img.src = "/logo.svg?v=8";
       };
       if (!img.complete || img.naturalWidth === 0) applySvg();
       img.addEventListener("error", applySvg, { once: true });
