@@ -105,6 +105,22 @@ app.get("/api/restaurants", async (req, res) => {
   }
 });
 
+
+async function sendTelegramAlert(text) {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const chatId = process.env.ADMIN_TELEGRAM_CHAT_ID || process.env.ADMIN_CHAT_ID || process.env.CHAT_ID;
+  if (!token || !chatId) return;
+  try {
+    await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, text }),
+    });
+  } catch (err) {
+    console.error("Telegram alert failed:", err.message);
+  }
+}
+
 app.post("/api/orders/food", async (req, res) => {
   try {
     const body = req.body || {};
@@ -146,6 +162,7 @@ app.get("/api/orders", async (req, res) => {
     const q = status
       ? await pool.query("SELECT * FROM orders WHERE status = $1 ORDER BY id DESC", [status])
       : await pool.query("SELECT * FROM orders ORDER BY id DESC");
+  await sendTelegramAlert(`አዲስ የምግብ ትዕዛዝ: ${customer_name || ""} (${customer_phone || ""}) - ${pickup || ""} -> ${dropoff || ""}`);
     res.json({ orders: q.rows });
   } catch (err) {
     console.error("GET_ORDERS_ERR:", err.message || err);
