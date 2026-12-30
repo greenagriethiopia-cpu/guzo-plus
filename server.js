@@ -197,6 +197,30 @@ app.get("/api/restaurants", async (req, res) => {
   }
 });
 
+app.post("/api/rides", async (req, res) => {
+  try {
+    const body = req.body || {};
+    const requestId = body.requestId || "req_" + Date.now();
+    const user = body.user || body.customer_name || "";
+    const serviceType = body.serviceType || "ride";
+    const pickup = body.pickup || body.location || "";
+    const dropoff = body.dropoff || "";
+
+    await sendTelegramAlert(
+      "🚕 አዲስ የጉዞ ጥያቄ (" + requestId + ")\nተሳፋሪ: " + user + "\nአገልግሎት: " + serviceType + "\nመነሻ: " + pickup + " -> መድረሻ: " + dropoff
+    );
+
+    return res.status(200).json({
+      status: "received",
+      data: { requestId, user, serviceType, pickup, location: pickup, dropoff },
+      timestamp: new Date().toISOString(),
+    });
+  } catch (err) {
+    console.error("Ride alert error:", err);
+    return res.status(500).json({ status: "error", message: "Failed to process ride request" });
+  }
+});
+
 app.post("/api/orders/food", async (req, res) => {
   try {
     const body = req.body || {};
