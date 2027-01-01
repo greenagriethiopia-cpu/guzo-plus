@@ -297,6 +297,50 @@ app.post("/api/orders/food", async (req, res) => {
     res.status(500).json({ error: "Failed to update order status", detail: err.message });
   }
 });
+app.post("/webhook", express.json(), async (req, res) => {
+  try {
+    const update = req.body || {};
+    const msg = update.message || update.callback_query?.message;
+    const chatId = msg?.chat?.id;
+    const text = update.callback_query?.data || update.message?.text || "";
+    const token = process.env.TELEGRAM_BOT_TOKEN;
+
+    if (chatId && token) {
+      let reply = "እንኳን ወደ ጉዞ ፖፕለስ በደህና መጡ። ከድረ-ገጹ ትዕዛዝ ይላኩ ወይም አማራጭ ይምረጡ።";
+
+      if (text.includes("Request Ride") || text.includes("ጉዞ ይጠይቁ")) {
+        reply = "ጉዞ ለመጠየቅ https://guzo-poplus.onrender.com ላይ Pickup እና Dropoff ያስገቡ።";
+      } else if (text.includes("Shared Ride") || text.includes("ጉዞ ያጋሩ")) {
+        reply = "የጋራ ጉዞ አማራጭን በ https://guzo-poplus.onrender.com ላይ ይሞክሩ።";
+      } else if (text.includes("Become a Driver") || text.includes("ሹፌር ይሁኑ")) {
+        reply = "ሹፌር ለመሆን መረጃዎን በድረ-ገጹ ላይ ያስገቡ ወይም ድጋፍን ያነጋግሩ።";
+      } else if (text.includes("About") || text.includes("ስለ አገልግሎቱ")) {
+        reply = "ጉዞ ፖፕለስ የጉዞ እና የምግብ ዴሊቬሪ አገልግሎት ነው።";
+      } else if (text.includes("Support") || text.includes("እርዳታ")) {
+        reply = "ለእርዳታ የአስተዳዳሪውን መልዕክት ይጠብቁ ወይም በድረ-ገጹ ያግኙን።";
+      }
+
+      await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: chatId, text: reply }),
+      });
+    }
+
+    if (update.callback_query?.id && token) {
+      await fetch(`https://api.telegram.org/bot${token}/answerCallbackQuery`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ callback_query_id: update.callback_query.id }),
+      });
+    }
+
+    return res.sendStatus(200);
+  } catch (err) {
+    console.error("WEBHOOK_ERROR:", err);
+    return res.sendStatus(200);
+  }
+});
 
 
 server.listen(PORT, () => {
