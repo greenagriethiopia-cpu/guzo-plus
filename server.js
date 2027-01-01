@@ -367,6 +367,28 @@ await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
   }
 });
 
+app.post("/api/estimate", (req, res) => {
+  const { distanceKm, serviceType = "ride" } = req.body || {};
+  const km = Number(distanceKm);
+
+  if (!Number.isFinite(km) || km <= 0) {
+    return res.status(400).json({ error: "distanceKm must be a positive number" });
+  }
+
+  const isFood = serviceType === "food_delivery";
+  const baseFare = isFood ? 60 : 80;
+  const perKm = isFood ? 20 : 25;
+  const estimatedFare = Math.round(baseFare + km * perKm);
+
+  return res.json({
+    serviceType,
+    distanceKm: km,
+    baseFare,
+    perKm,
+    estimatedFare,
+    currency: "ETB",
+  });
+});
 
 server.listen(PORT, () => {
   console.log(`Server listening on port ${PORT}`);
