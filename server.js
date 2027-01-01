@@ -358,7 +358,7 @@ await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ callback_query_id: update.callback_query.id }),
       });
-    }
+    }}
 
     return res.sendStatus(200);
   } catch (err) {
