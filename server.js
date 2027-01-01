@@ -258,10 +258,6 @@ app.post("/api/orders/food", async (req, res) => {
   }
 });
 
-    console.error("CREATE_FOOD_ORDER_ERR:", err.message || err);
-    res.status(500).json({ error: "Failed to create food order", detail: err.message });
-  }
-});
 
     if (!canTransitionOrder(currentStatus, nextStatus)) {
       return res.status(400).json({
