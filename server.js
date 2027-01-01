@@ -240,13 +240,7 @@ app.post("/api/orders/food", async (req, res) => {
       return res.status(400).json({ error: "dropoff/delivery_address and items are required" });
     }
 
-    const deliveryFee = Number(body?.delivery_fee ?? body?.deliveryFee ?? 0) || 0;
-    const result = await pool.query(
-      `INSERT INTO orders (service_type, order_type, customer_name, customer_phone, pickup, dropoff, status, items, delivery_fee) VALUES ('food_delivery', 'food_delivery', $1, $2, $3, $4, 'pending', $5::jsonb, $6)
-       RETURNING *`,
-      [customerName, customerPhone, pickup, dropoff, JSON.stringify(items || []), deliveryFee]
-    );
-    const result = await pool.query(
+      const result = await pool.query(
       `INSERT INTO orders (service_type, order_type, customer_name, customer_phone, pickup, dropoff, items, delivery_fee, status)
        VALUES ('food_delivery', 'food_delivery', $1, $2, $3, $4, $5, $6, 'pending')
        RETURNING *`,
@@ -257,10 +251,13 @@ app.post("/api/orders/food", async (req, res) => {
       `🍔 አዲስ የምግብ ትዕዛዝ (${id}) - ${customerName} : ${pickup} -> ${dropoff}`
     );
 
-    res.status(201).json({ order: result.rows[0], items });
-
-    res.status(201).json({ order: result.rows[0], items });
+    return res.status(201).json({ order: result.rows[0], items });
   } catch (err) {
+    console.error("CREATE_FOOD_ORDER_ERR:", err.message || err);
+    return res.status(500).json({ error: "Failed to create food order", detail: err.message });
+  }
+});
+
     console.error("CREATE_FOOD_ORDER_ERR:", err.message || err);
     res.status(500).json({ error: "Failed to create food order", detail: err.message });
   }
