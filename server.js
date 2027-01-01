@@ -246,6 +246,18 @@ app.post("/api/orders/food", async (req, res) => {
        RETURNING *`,
       [customerName, customerPhone, pickup, dropoff, JSON.stringify(items || []), deliveryFee]
     );
+    const result = await pool.query(
+      `INSERT INTO orders (service_type, order_type, customer_name, customer_phone, pickup, dropoff, items, delivery_fee, status)
+       VALUES ('food_delivery', 'food_delivery', $1, $2, $3, $4, $5, $6, 'pending')
+       RETURNING *`,
+      [customerName, customerPhone, pickup, dropoff, JSON.stringify(items), deliveryFee]
+    );
+
+    await sendTelegramAlert(
+      `🍔 አዲስ የምግብ ትዕዛዝ (${id}) - ${customerName} : ${pickup} -> ${dropoff}`
+    );
+
+    res.status(201).json({ order: result.rows[0], items });
 
     res.status(201).json({ order: result.rows[0], items });
   } catch (err) {
