@@ -78,7 +78,7 @@ io.on("connection", (socket) => {
 
   socket.on("rideRequest", (payload) => {
     console.log("rideRequest received:", payload);
-      sendTelegramAlert("🚕 አዲስ የጉዞ ጥያቄ (" + (data?.requestId || "") + ") - " + (data?.user || "") + " : " + (data?.pickup || data?.location || "") + " -> " + (data?.dropoff || "")).catch((e) => console.error("TG_RIDE_ERR:", e));
+      sendTelegramAlert("🚕 አዲስ የጉዞ ጥያቄ (" + (payload?.requestId || "") + ") - " + (payload?.user || "") + " : " + (payload?.pickup || payload?.location || "") + " -> " + (payload?.dropoff || "")).catch((e) => console.error("TG_RIDE_ERR:", e));
     io.emit("rideRequestUpdate", {
       status: "received",
       data: payload,
