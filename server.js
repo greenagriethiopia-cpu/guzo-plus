@@ -325,12 +325,32 @@ app.post("/webhook", express.json(), async (req, res) => {
         reply = "ለእርዳታ የአስተዳዳሪውን መልዕክት ይጠብቁ ወይም በድረ-ገጹ ያግኙን።";
       }
 
-      await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chat_id: chatId, text: reply }),
-      });
-    }
+      const isDriver =
+  text.includes("Become a Driver") || text.includes("ሹፌር ይሁኑ");
+
+const telegramPayload = {
+  chat_id: chatId,
+  text: reply,
+  ...(isDriver && {
+    reply_markup: {
+      inline_keyboard: [
+        [
+          {
+            text: "📝 የሹፌር ምዝገባ ገጽ ክፈት",
+            url: "https://guzo-poplus.onrender.com/driver",
+          },
+        ],
+      ],
+    },
+  }),
+};
+
+await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(telegramPayload),
+});
+
 
     if (update.callback_query?.id && token) {
       await fetch(`https://api.telegram.org/bot${token}/answerCallbackQuery`, {
