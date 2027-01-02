@@ -393,6 +393,52 @@ app.post("/api/estimate", (req, res) => {
     currency: "ETB",
   });
 });
+app.post("/api/drivers/apply", async (req, res) => {
+  try {
+    const body = req.body || {};
+    const name = String(body.name || body.fullName || "").trim();
+    const phone = String(body.phone || "").trim();
+    const serviceType = String(body.serviceType || "ride").trim();
+    const licenseNumber = String(body.licenseNumber || "").trim();
+    const licenseExpiry = String(body.licenseExpiry || "").trim();
+
+    if (!name || !phone || !licenseNumber) {
+      return res.status(400).json({ error: "ስም፣ ስልክ ቁጥር እና የመንጃ ፈቃድ ቁጥር ያስፈልጋሉ።" });
+    }
+
+    const driverId = "drv_" + Date.now();
+    let savedDriver = {
+      id: driverId,
+      name,
+      phone,
+      serviceType,
+      licenseNumber,
+      licenseExpiry,
+      status: "pending"
+    };
+
+    try {
+      const q = await pool.query(
+        `INSERT INTO drivers (id, full_name, phone, service_type, license_number, license_expiry, status)
+         VALUES ($1, $2, $3, $4, $5, $6, 'pending')
+         RETURNING *`,
+        [driverId, name, phone, serviceType, licenseNumber, licenseExpiry || null]
+      );
+      if (q.rows[0]) savedDriver = q.rows[0];
+    } catch (dbErr) {
+      console.error("DRIVER_DB_WARN:", dbErr.message);
+    }
+
+    await sendTelegramAlert(
+      `🪪 አዲስ የሾፌር ምዝገባ (${driverId})\nስም: ${name}\nስልክ: ${phone}\nአገልግሎት: ${serviceType}\nፈቃድ: ${licenseNumber}`
+    );
+
+    return res.status(201).json({ driver: savedDriver });
+  } catch (err) {
+    console.error("DRIVER_APPLY_ERR:", err);
+    return res.status(500).json({ error: "የሾፌር ምዝገባ ማስገባት አልተቻለም።" });
+  }
+});
 
 server.listen(PORT, () => {
   console.log(`Server listening on port ${PORT}`);
