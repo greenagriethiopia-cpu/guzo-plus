@@ -109,8 +109,12 @@ app.get("/api/restaurants", async (req, res) => {
 
 async function sendTelegramAlert(text) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
-  const chatId = process.env.ADMIN_TELEGRAM_CHAT_ID || process.env.ADMIN_CHAT_ID || process.env.CHAT_ID;
-  if (!token || !chatId) return;
+    const chatId = process.env.ADMIN_TELEGRAM_CHAT_ID || process.env.ADMIN_TELE_CHAT_ID;
+  if (!token || !chatId) {
+    console.error("TG_MISSING_ENV:", { hasToken: Boolean(token), hasChatId: Boolean(chatId) });
+    return;
+  }
+
   try {
     const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: "POST",
